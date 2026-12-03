@@ -55,7 +55,6 @@ struct SignInView: View {
                         .accessibilityIdentifier("notice")
                 }
                 TextField("Email", text: $email)
-                    .textContentType(.username)
                     .keyboardType(.emailAddress)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
@@ -64,7 +63,6 @@ struct SignInView: View {
                     .background(RoundedRectangle(cornerRadius: 12).stroke(.secondary))
                     .accessibilityIdentifier("email")
                 SecureField("Password", text: $password)
-                    .textContentType(.password)
                     .font(.title3)
                     .padding(14)
                     .background(RoundedRectangle(cornerRadius: 12).stroke(.secondary))
