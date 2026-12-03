@@ -1,0 +1,3 @@
+# Devices allowed to install the Ad Hoc build (name, then device ID).
+iPhone	00008160-000A09442180000A
+iPad	00008103-001E714C11D1001E

@@ -1,0 +1,107 @@
+// MockServer.swift — simulator tests only (Debug builds; never in the installed app).
+// Answers sign-in and the helper the way the real ones answer, with made-up golfers.
+#if DEBUG
+import Foundation
+
+final class MockServer: URLProtocol {
+    static var args: [String] { ProcessInfo.processInfo.arguments }
+
+    override class func canInit(with request: URLRequest) -> Bool { true }
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+    override func stopLoading() {}
+
+    override func startLoading() {
+        let url = request.url?.absoluteString ?? ""
+        let path = request.url?.path ?? ""
+        var status = 200
+        var body = "{}"
+        if url.contains("accounts:signInWithPassword") {
+            let sent = Self.bodyOf(request)
+            if (sent["password"] as? String) == "right-password" {
+                body = #"{"idToken":"id-1","refreshToken":"refresh-1","expiresIn":"3600"}"#
+            } else {
+                status = 400
+                body = #"{"error":{"message":"INVALID_LOGIN_CREDENTIALS"}}"#
+            }
+        } else if url.contains("securetoken.googleapis.com") {
+            body = #"{"id_token":"id-2","refresh_token":"refresh-1","expires_in":"3600"}"#
+        } else if Self.args.contains("-mock-not-owner") && path.hasPrefix("/console/") {
+            status = 403
+            body = #"{"error":"OWNER_ONLY"}"#
+        } else {
+            switch path {
+            case "/console/people": body = Self.people
+            case "/console/downloads": body = Self.downloads
+            case "/console/marker": body = Self.marker
+            case "/console/projects": body = #"{"projects":[{"id":"fidunio-fef13","name":"FIDUNIO"},{"id":"scorecard-f41b8","name":"The Scorecard"}]}"#
+            case "/console/cloud":
+                let project = Self.bodyOf(request)["project"] as? String ?? ""
+                body = project == "fidunio-fef13" ? Self.cloudBusy : Self.cloudQuiet
+            default: status = 404; body = #"{"error":"NOT_FOUND"}"#
+            }
+        }
+        let res = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1",
+                                  headerFields: ["Content-Type": "application/json"])!
+        client?.urlProtocol(self, didReceive: res, cacheStoragePolicy: .notAllowed)
+        client?.urlProtocol(self, didLoad: Data(body.utf8))
+        client?.urlProtocolDidFinishLoading(self)
+    }
+
+    private static func bodyOf(_ r: URLRequest) -> [String: Any] {
+        var data = r.httpBody
+        if data == nil, let s = r.httpBodyStream {
+            s.open(); defer { s.close() }
+            var d = Data(); var buf = [UInt8](repeating: 0, count: 4096)
+            while s.hasBytesAvailable { let n = s.read(&buf, maxLength: buf.count); if n <= 0 { break }; d.append(buf, count: n) }
+            data = d
+        }
+        guard let data else { return [:] }
+        return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] ?? [:]
+    }
+
+    private static var now: String {
+        let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return f.string(from: Date().addingTimeInterval(-600))
+    }
+
+    static var people: String { """
+    {"publicMembers":3,"people":4,"seenToday":1,"seen7":2,"notSeen":1,"lastSeen":[
+     {"name":"Test Golfer One","groups":["Golfing Buddies","Public group"],"lastSeen":"\(now)"},
+     {"name":"Test Golfer Two","groups":["Public group"],"lastSeen":"2026-11-20T14:00:00.000Z"},
+     {"name":"Test Golfer Three","groups":["Public group"],"lastSeen":null}]}
+    """ }
+
+    static let downloads = """
+    {"today":"2026-12-03","yesterday":"2026-12-02","apps":[
+     {"app":"FIDUNIO","today":1,"yesterday":2,"total":40},
+     {"app":"The Marker","today":3,"yesterday":0,"total":1200}],
+     "totals":{"today":4,"yesterday":2,"total":1240}}
+    """
+
+    static let marker = """
+    {"today":{"day":"2026-12-03","setups":5,"signedIn":4,"guests":1,"cardsPosted":2,"courses":[{"name":"Test Golf Club","cardsPosted":2,"searchedPicks":0}]},
+     "yesterday":{"day":"2026-12-02","setups":7,"signedIn":6,"guests":1,"cardsPosted":3,"courses":[]},
+     "lifetime":{"setups":12,"signedIn":10,"guests":2,"cardsPosted":5},"countedSince":"2026-12-01"}
+    """
+
+    static let cloudBusy = """
+    {"project":"fidunio-fef13","asOf":"2026-12-03T21:30:00.000Z",
+     "today":{"day":"2026-12-03","hours":2,"functions":[{"name":"helpalertsweepv1","runs":1440,"hours":2}],"db":{"reads":45000,"writes":100,"deletes":0}},
+     "yesterday":{"day":"2026-12-02","hours":1.5,"functions":[{"name":"helpalertsweepv1","runs":1440,"hours":1.5}],"db":{"reads":100,"writes":10,"deletes":0}},
+     "month":{"from":"2026-12-01","hours":4.5,"functions":[{"name":"helpalertsweepv1","runs":4320,"hours":4.5}]},
+     "perDay":[{"day":"2026-12-01","hours":1},{"day":"2026-12-02","hours":1.5},{"day":"2026-12-03","hours":2,"soFar":true}],
+     "free":{"hoursMonth":50,"db":{"reads":50000,"writes":20000,"deletes":20000}},
+     "warnings":["Functions used 2.00 paid hours today so far (most: helpalertsweepv1)"]}
+    """
+
+    static let cloudQuiet = """
+    {"project":"scorecard-f41b8","asOf":"2026-12-03T21:30:00.000Z",
+     "today":{"day":"2026-12-03","hours":0,"functions":[],"db":{"reads":900,"writes":12,"deletes":1}},
+     "yesterday":{"day":"2026-12-02","hours":0.25,"functions":[{"name":"sendLink","runs":3,"hours":0.25}],"db":{"reads":1200,"writes":30,"deletes":2}},
+     "month":{"from":"2026-12-01","hours":0.5,"functions":[{"name":"sendLink","runs":6,"hours":0.5}]},
+     "perDay":[{"day":"2026-12-01","hours":0.25},{"day":"2026-12-02","hours":0.25},{"day":"2026-12-03","hours":0,"soFar":true}],
+     "free":{"hoursMonth":50,"db":{"reads":50000,"writes":20000,"deletes":20000}},
+     "warnings":[]}
+    """
+}
+#endif
