@@ -190,9 +190,9 @@ struct OverviewView: View {
             }
             .navigationTitle("Console")
             .refreshable { await store.refresh(session) }
-            .confirmationDialog("Sign out of Console?", isPresented: $askSignOut, titleVisibility: .visible) {
-                Button("Sign out", role: .destructive) { session.signOut() }
+            .alert("Sign out of Console?", isPresented: $askSignOut) {
                 Button("Cancel", role: .cancel) {}
+                Button("Sign out", role: .destructive) { session.signOut() }
             }
             .task { if store.updatedAt == nil { await store.refresh(session) } }
         }

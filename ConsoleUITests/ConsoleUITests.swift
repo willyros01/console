@@ -89,13 +89,13 @@ final class ConsoleUITests: XCTestCase {
         // Sign out asks first; Cancel keeps you in
         app.swipeUp(); app.swipeUp()
         app.buttons["signout"].tap()
-        XCTAssertTrue(app.buttons["Cancel"].waitForExistence(timeout: 5), "Sign out should ask first")
-        app.buttons["Cancel"].tap()
-        XCTAssertTrue(app.buttons["signout"].exists, "Cancel should keep you signed in")
+        let ask = app.alerts["Sign out of Console?"]
+        XCTAssertTrue(ask.waitForExistence(timeout: 5), "Sign out should ask first")
+        ask.buttons["Cancel"].tap()
+        XCTAssertTrue(app.buttons["signout"].waitForExistence(timeout: 5), "Cancel should keep you signed in")
         app.buttons["signout"].tap()
-        let inSheet = app.sheets.buttons["Sign out"]
-        if inSheet.waitForExistence(timeout: 5) { inSheet.tap() }
-        else { app.buttons.matching(NSPredicate(format: "label == 'Sign out'")).allElementsBoundByIndex.last?.tap() }
+        XCTAssertTrue(ask.waitForExistence(timeout: 5), "Sign out should ask again")
+        ask.buttons["Sign out"].tap()
         XCTAssertTrue(app.textFields["email"].waitForExistence(timeout: 10), "After signing out, the sign-in screen should show")
     }
 
