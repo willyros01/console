@@ -185,8 +185,10 @@ final class ConsoleUITests: XCTestCase {
         // Google Cloud: Day | FIDUNIO | Sco | Total, with the month row
         let month = text(app, "Month")
         reach(app, month)
-        XCTAssertTrue(text(app, "Dec 1").exists, "Dec 1's hours should be on Dec 1")
-        XCTAssertFalse(text(app, "Nov 30").exists, "Nothing should move to Nov 30 (the one-day shift)")
+        let screen = app.collectionViews.firstMatch   // this screen only, not the first screen behind it
+        let has = { (s: String) in screen.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", s)).firstMatch.exists }
+        XCTAssertTrue(has("Dec 1"), "Dec 1's hours should be on Dec 1")
+        XCTAssertFalse(has("Nov 30"), "Nothing should move to Nov 30 (the one-day shift)")
         XCTAssertTrue(text(app, "Dec 3 (so far)").exists, "Today should say so far")
         XCTAssertTrue(text(app, "4.50").exists, "FIDUNIO's month total should be 4.50")
         XCTAssertTrue(text(app, "5.00").exists, "All projects' month total should be 5.00")
