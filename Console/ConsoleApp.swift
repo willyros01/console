@@ -303,12 +303,20 @@ struct OverviewView: View {
                     Tile(value: String(c.on), label: "Jobs switched on")
                     Tile(value: String(c.failing), label: "Failing now", tint: c.failing > 0 ? Palette.warn : .primary)
                 }
-                ForEach(c.jobs.filter { $0.on && $0.ok == false }) { j in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(j.title).font(.body.weight(.semibold))
-                        Text(CronLine.result(j)).font(.subheadline)
+                // Every job switched on, like cron-job.org's own list: last run, result, next run (1.1.6)
+                VStack(alignment: .leading, spacing: 10) {
+                    ForEach(c.jobs.filter { $0.on }) { j in
+                        HStack(alignment: .top, spacing: 8) {
+                            Image(systemName: j.ok == false ? "xmark.octagon.fill" : j.ok == true ? "checkmark.circle.fill" : "circle")
+                                .foregroundStyle(j.ok == false ? Palette.warn : j.ok == true ? Color.green : Color.secondary)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(j.title).font(.subheadline.weight(.semibold))
+                                    .foregroundStyle(j.ok == false ? Palette.warn : Color.primary)
+                                Text(CronLine.result(j) + (CronLine.when(j.nextRun).map { " · next \($0)" } ?? ""))
+                                    .font(.footnote).foregroundStyle(j.ok == false ? Palette.warn : Color.secondary)
+                            }
+                        }
                     }
-                    .foregroundStyle(Palette.warn)
                 }
             } else { Waiting() }
         }
