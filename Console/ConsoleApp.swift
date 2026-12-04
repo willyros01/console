@@ -303,9 +303,16 @@ struct OverviewView: View {
                     Tile(value: String(c.on), label: "Jobs switched on")
                     Tile(value: String(c.failing), label: "Failing now", tint: c.failing > 0 ? Palette.warn : .primary)
                 }
-                // Every job switched on, like cron-job.org's own list: last run, result, next run (1.1.6)
+                // Like cron-job.org's own list (1.1.6): the 3 most recent runs (a failing job always
+                // first), then "N more…"; tapping the card shows every job.
+                let on = c.jobs.filter { $0.on }
+                let recent = on.sorted { a, b in
+                    if (a.ok == false) != (b.ok == false) { return a.ok == false }
+                    return (Show.date(a.lastRun) ?? .distantPast) > (Show.date(b.lastRun) ?? .distantPast)
+                }
+                let shown = Array(recent.prefix(max(3, on.filter { $0.ok == false }.count)))
                 VStack(alignment: .leading, spacing: 10) {
-                    ForEach(c.jobs.filter { $0.on }) { j in
+                    ForEach(shown) { j in
                         HStack(alignment: .top, spacing: 8) {
                             Image(systemName: j.ok == false ? "xmark.octagon.fill" : j.ok == true ? "checkmark.circle.fill" : "circle")
                                 .foregroundStyle(j.ok == false ? Palette.warn : j.ok == true ? Color.green : Color.secondary)
@@ -317,6 +324,10 @@ struct OverviewView: View {
                             }
                         }
                     }
+                }
+                if on.count > shown.count {
+                    Text("\(on.count - shown.count) more…").font(.subheadline.weight(.semibold)).foregroundStyle(Palette.cloud)
+                        .accessibilityIdentifier("cron-more")
                 }
             } else { Waiting() }
         }
