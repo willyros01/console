@@ -84,7 +84,10 @@ final class ConsoleUITests: XCTestCase {
 
         // Google Cloud -> FIDUNIO
         reach(app, cloud); cloud.tap()
-        XCTAssertTrue(app.buttons["project-fidunio-fef13"].waitForExistence(timeout: 10), "Each project should be listed")
+        // The graph and the day-by-day table sit above the project list: on a smaller iPhone
+        // the list starts below the screen, so scroll down to it (4 Dec 2026, iOS 26 simulator)
+        sleep(1); reach(app, app.buttons["project-fidunio-fef13"])
+        XCTAssertTrue(app.buttons["project-fidunio-fef13"].exists, "Each project should be listed")
         app.buttons["project-fidunio-fef13"].tap()
         XCTAssertTrue(text(app, "helpalertsweepv1").waitForExistence(timeout: 10), "The project's functions should show")
         XCTAssertTrue(text(app, "45,000").exists, "Today's database reads should show")
