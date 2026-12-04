@@ -207,4 +207,22 @@ final class ConsoleUITests: XCTestCase {
         XCTAssertTrue(text(app, "35").exists, "Fairpot's 30-day total should be 35")
         XCTAssertTrue(text(app, "37").exists, "All apps' 30-day total should be 37")
     }
+
+    func test8_CloudflareCardShowsTodayAndEachHelperWithTheMonthTotal() {
+        let app = launch()
+        signIn(app, password: "right-password")
+        let cf = app.buttons["open-cloudflare"]
+        XCTAssertTrue(cf.waitForExistence(timeout: 20), "The Cloudflare card should show")
+        XCTAssertTrue(text(app, "Requests today").exists, "The card should show today's requests")
+        XCTAssertTrue(text(app, "Scorecard scans today").exists, "The card should show today's scans")
+        reach(app, cf); cf.tap()
+
+        XCTAssertTrue(text(app, "The Marker").waitForExistence(timeout: 10), "The Marker helper should be listed")
+        XCTAssertTrue(text(app, "Wire").exists, "The Wire helper should be listed")
+        let month = text(app, "Month")
+        reach(app, month)
+        XCTAssertTrue(month.exists, "The day-by-day table should end with a Month row")
+        XCTAssertTrue(text(app, "Dec 4 (so far)").exists, "Today should say so far")
+        XCTAssertTrue(text(app, "6,460").exists, "The month's AI total should be 6,460 neurons")
+    }
 }

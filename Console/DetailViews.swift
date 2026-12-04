@@ -299,3 +299,69 @@ struct PeriodSection: View {
         } header: { Text(title).font(.title3.bold()) }
     }
 }
+
+// MARK: - Cloudflare (1.1.4)
+
+struct CloudflareView: View {
+    @EnvironmentObject var store: Store
+
+    var body: some View {
+        List {
+            if let c = store.cloudflare {
+                Section {
+                    // A coloured bar per helper, its number beside its name (no overlap)
+                    ColourList(items: c.helpers.map { ColourList.Item(label: $0.name, value: $0.requests,
+                        detail: "\($0.errors) errors · \(String(format: "%.1f", $0.cpuMs)) ms processor time per request") })
+                    if c.helpers.isEmpty { Text("No requests yet today.").font(.title3).foregroundStyle(.secondary) }
+                } header: { Text("Today, each helper (requests)").font(.headline) } footer: {
+                    Text("Free: 10 ms of processor time per request. Errors include requests refused over a limit.").font(.footnote)
+                }
+                Section {
+                    CloudflareDays(days: c.days, month: c.month, today: c.day)
+                } header: { Text("Day by day").font(.headline) } footer: {
+                    Text("Cloudflare's days end at 7 pm Toronto time (8 pm in summer).").font(.footnote)
+                }
+            } else if let problem = store.cloudflareProblem {
+                Problem(text: problem)
+            }
+        }
+        .navigationTitle("Cloudflare")
+    }
+}
+
+/// Day | Requests | Errors | Scans | Neurons, newest first, with a Month row.
+struct CloudflareDays: View {
+    let days: [CloudflareStats.Day]
+    let month: CloudflareStats.Counts
+    let today: String
+
+    private func cell(_ t: String, bold: Bool = false, dim: Bool = false) -> some View {
+        Text(t).font(bold ? .subheadline.monospacedDigit().weight(.bold) : .subheadline.monospacedDigit())
+            .foregroundStyle(dim ? Color.secondary : Color.primary)
+    }
+
+    var body: some View {
+        Grid(alignment: .trailing, horizontalSpacing: 10, verticalSpacing: 8) {
+            GridRow {
+                cell("Day", bold: true, dim: true).gridColumnAlignment(.leading)
+                cell("Requests", bold: true, dim: true); cell("Errors", bold: true, dim: true)
+                cell("Scans", bold: true, dim: true); cell("Neurons", bold: true, dim: true)
+            }
+            Divider()
+            ForEach(days) { d in
+                GridRow {
+                    cell(Show.shortDay(Show.parseDay(d.day) ?? .distantPast) + (d.day == today ? " (so far)" : "")).gridColumnAlignment(.leading)
+                    cell(Show.number(d.requests)); cell(String(d.errors)); cell(String(d.scans)); cell(Show.number(d.neurons))
+                }
+            }
+            Divider()
+            GridRow {
+                cell("Month", bold: true).gridColumnAlignment(.leading)
+                cell(Show.number(month.requests), bold: true); cell(String(month.errors), bold: true)
+                cell(String(month.scans), bold: true); cell(Show.number(month.neurons), bold: true)
+            }
+        }
+        .padding(.vertical, 4)
+        .accessibilityIdentifier("cloudflare-table")
+    }
+}

@@ -200,3 +200,19 @@ extension Show {
         return f.string(from: d)
     }
 }
+
+// MARK: - Cloudflare (helper /console/cloudflare, 1.1.4)
+
+struct CloudflareStats: Decodable {
+    let day: String
+    let resetsAt: String
+    let today: Counts
+    let limits: Limits
+    let helpers: [Helper]
+    let days: [Day]
+    let month: Counts
+    struct Counts: Decodable { let requests: Int; let errors: Int; let neurons: Int; let scans: Int }
+    struct Limits: Decodable { let requests: Int; let neurons: Int }
+    struct Helper: Decodable, Identifiable { let name: String; let requests: Int; let errors: Int; let cpuMs: Double; var id: String { name } }
+    struct Day: Decodable, Identifiable { let day: String; let requests: Int; let errors: Int; let neurons: Int; let scans: Int; var id: String { day } }
+}

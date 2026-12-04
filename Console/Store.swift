@@ -10,6 +10,8 @@ final class Store: ObservableObject {
     @Published var downloadsProblem: String?
     @Published var marker: MarkerUsage?
     @Published var markerProblem: String?
+    @Published var cloudflare: CloudflareStats?
+    @Published var cloudflareProblem: String?
     @Published var appStore: AppStoreFigures?
     @Published var appStoreProblem: String?
     @Published var cloud: [ProjectUsage] = []
@@ -28,13 +30,14 @@ final class Store: ObservableObject {
         async let m: Void = loadMarker(session)
         async let c: Void = loadCloud(session)
         async let a: Void = loadAppStore(session)
-        _ = await (p, d, m, c, a)
+        async let f: Void = loadCloudflare(session)
+        _ = await (p, d, m, c, a, f)
         if session.signedIn { updatedAt = Date() }
     }
 
     func clear() {
-        people = nil; downloads = nil; marker = nil; cloud = []; appStore = nil
-        peopleProblem = nil; downloadsProblem = nil; markerProblem = nil; cloudProblem = nil; appStoreProblem = nil
+        people = nil; downloads = nil; marker = nil; cloud = []; appStore = nil; cloudflare = nil
+        peopleProblem = nil; downloadsProblem = nil; markerProblem = nil; cloudProblem = nil; appStoreProblem = nil; cloudflareProblem = nil
         updatedAt = nil
     }
 
@@ -56,6 +59,11 @@ final class Store: ObservableObject {
     private func loadMarker(_ s: Session) async {
         do { marker = try await s.fetch("/console/marker", as: MarkerUsage.self); markerProblem = nil }
         catch { if !stopped(error) { markerProblem = text(error) } }
+    }
+
+    private func loadCloudflare(_ s: Session) async {
+        do { cloudflare = try await s.fetch("/console/cloudflare", as: CloudflareStats.self); cloudflareProblem = nil }
+        catch { if !stopped(error) { cloudflareProblem = text(error) } }
     }
 
     private func loadAppStore(_ s: Session) async {

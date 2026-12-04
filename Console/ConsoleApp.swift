@@ -129,12 +129,12 @@ struct OverviewView: View {
                     if width == .regular {
                         // iPad / wide window: two cards side by side
                         Grid(horizontalSpacing: 18, verticalSpacing: 18) {
-                            GridRow(alignment: .top) { cloudCard; appStoreCard }
-                            GridRow(alignment: .top) { scorecardCard; clicksCard }
-                            GridRow(alignment: .top) { markerCard; Color.clear.gridCellUnsizedAxes([.horizontal, .vertical]) }
+                            GridRow(alignment: .top) { cloudCard; cloudflareCard }
+                            GridRow(alignment: .top) { appStoreCard; scorecardCard }
+                            GridRow(alignment: .top) { clicksCard; markerCard }
                         }
                     } else {
-                        VStack(spacing: 18) { cloudCard; appStoreCard; scorecardCard; clicksCard; markerCard }
+                        VStack(spacing: 18) { cloudCard; cloudflareCard; appStoreCard; scorecardCard; clicksCard; markerCard }
                     }
                     footer
                 }
@@ -192,6 +192,32 @@ struct OverviewView: View {
         if store.cloud.isEmpty { card } else {
             NavigationLink { CloudView() } label: { card }.buttonStyle(.plain).accessibilityIdentifier("open-cloud")
         }
+    }
+
+    // Cloudflare (1.1.4): today's requests and AI allowance, against the free daily limits
+    @ViewBuilder private var cloudflareCard: some View {
+        let card = Card(title: "Cloudflare", symbol: "network", tint: Palette.marker, chevron: store.cloudflare != nil) {
+            if let problem = store.cloudflareProblem { Problem(text: problem) }
+            else if let c = store.cloudflare {
+                HStack(alignment: .top) {
+                    Tile(value: Show.number(c.today.requests), label: "Requests today")
+                    Tile(value: String(c.today.scans), label: "Scorecard scans today")
+                }
+                let rq = Double(c.today.requests) / Double(max(1, c.limits.requests))
+                Text(String(format: "Requests: %.0f%% of %@ free a day", 100 * rq, Show.number(c.limits.requests)))
+                    .font(.subheadline).foregroundStyle(.secondary)
+                UsageBar(used: Double(c.today.requests), limit: Double(c.limits.requests), tint: Palette.marker)
+                Text(String(format: "AI allowance: %@ of %@ neurons (%.0f%%)", Show.number(c.today.neurons), Show.number(c.limits.neurons),
+                            100 * Double(c.today.neurons) / Double(max(1, c.limits.neurons))))
+                    .font(.subheadline).foregroundStyle(.secondary)
+                UsageBar(used: Double(c.today.neurons), limit: Double(c.limits.neurons), tint: Palette.clicks)
+                if let r = Show.date(c.resetsAt) {
+                    Text("Resets at \(Show.clock(r))").font(.subheadline).foregroundStyle(.secondary)
+                }
+            } else { Waiting() }
+        }
+        if store.cloudflare != nil { NavigationLink { CloudflareView() } label: { card }.buttonStyle(.plain).accessibilityIdentifier("open-cloudflare") }
+        else { card }
     }
 
     // App Store

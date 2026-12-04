@@ -35,6 +35,7 @@ final class MockServer: URLProtocol {
             case "/console/downloads": body = Self.downloads
             case "/console/marker": body = Self.marker
             case "/console/appstore": body = Self.appStore
+            case "/console/cloudflare": body = Self.cloudflare
             case "/console/projects": body = #"{"projects":[{"id":"fidunio-fef13","name":"FIDUNIO"},{"id":"scorecard-f41b8","name":"The Scorecard"}]}"#
             case "/console/cloud":
                 let project = Self.bodyOf(request)["project"] as? String ?? ""
@@ -108,6 +109,15 @@ final class MockServer: URLProtocol {
                   "countries30":[{"code":"CA","downloads":2}],"countriesYear":[{"code":"CA","downloads":10}]}]}
         """
     }
+
+    static let cloudflare = """
+    {"day":"2026-12-04","resetsAt":"2026-12-05T00:00:00.000Z","today":{"requests":2240,"errors":1,"neurons":1761,"scans":3},
+     "limits":{"requests":100000,"neurons":10000},
+     "helpers":[{"name":"The Marker","requests":1940,"errors":1,"cpuMs":4.7},{"name":"Wire","requests":300,"errors":0,"cpuMs":1.1}],
+     "days":[{"day":"2026-12-04","requests":2240,"errors":1,"neurons":1761,"scans":3},{"day":"2026-12-03","requests":2200,"errors":0,"neurons":0,"scans":0},
+             {"day":"2026-12-01","requests":0,"errors":0,"neurons":4699,"scans":8}],
+     "month":{"requests":4440,"errors":1,"neurons":6460,"scans":11}}
+    """
 
     static let cloudBusy = """
     {"project":"fidunio-fef13","asOf":"2026-12-03T21:30:00.000Z",
