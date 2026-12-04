@@ -117,6 +117,7 @@ struct OverviewView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 18) {
+                    LauncherRow()
                     let warnings = store.warnings
                     if !warnings.isEmpty {
                         Card(title: "Warnings", symbol: "exclamationmark.triangle.fill", tint: Palette.warn) {
@@ -335,12 +336,21 @@ struct OverviewView: View {
         else { card }
     }
 
+    @AppStorage(LauncherRow.hiddenKey) private var launcherHidden = false
+
     private var footer: some View {
         VStack(spacing: 12) {
             if store.loading {
                 Label("Updating…", systemImage: "arrow.triangle.2.circlepath").font(.title3).foregroundStyle(.secondary)
             } else if let at = store.updatedAt {
                 Text("Updated \(Show.clock(at)) · pull down to update").font(.title3).foregroundStyle(.secondary)
+            }
+            if launcherHidden, store.launcher?.show == true {
+                Button { launcherHidden = false } label: {
+                    Text("Show app launcher").font(.title3.weight(.semibold)).frame(maxWidth: .infinity).padding(.vertical, 10)
+                }
+                .buttonStyle(.bordered)
+                .accessibilityIdentifier("launcher-show")
             }
             Button(role: .destructive) { askSignOut = true } label: {
                 Text("Sign out").font(.title3.weight(.semibold)).frame(maxWidth: .infinity).padding(.vertical, 10)

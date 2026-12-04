@@ -235,3 +235,11 @@ struct CronJobs: Decodable {
         var id: String { title }
     }
 }
+
+/// The app launcher row (1.1.7). Which apps, their icons and addresses come from the
+/// helper (console.js LAUNCHER), so they change without rebuilding the app.
+struct Launcher: Decodable {
+    let show: Bool
+    let apps: [App]
+    struct App: Decodable, Identifiable { let name: String; let icon: String; let open: String; var id: String { name } }
+}

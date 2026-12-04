@@ -276,4 +276,25 @@ final class ConsoleUITests: XCTestCase {
         reach(app, note)
         XCTAssertTrue(note.exists, "The App Store card should show the helper's note")
     }
+
+    func test10_AppLauncherOpensEachAppAndCanBeHiddenAndShownAgain() {
+        let app = launch()
+        signIn(app, password: "right-password")
+        let row = app.descendants(matching: .any)["launcher"]
+        XCTAssertTrue(row.waitForExistence(timeout: 20), "The app launcher should be at the top")
+        app.buttons["launch-Scorecard"].tap()
+        XCTAssertTrue(text(app, "Opened: https://www.cuberoot-systems.com/scorecard/open/").waitForExistence(timeout: 5), "Scorecard should open its own address")
+        app.buttons["launch-Marker"].tap()
+        XCTAssertTrue(text(app, "Opened: shortcuts://run-shortcut?name=Open%20Marker").waitForExistence(timeout: 5), "Marker should open through the Open Marker shortcut")
+        app.buttons["launch-Wire"].tap()
+        XCTAssertTrue(text(app, "Opened: https://willyros01.github.io/balita/").waitForExistence(timeout: 5), "Wire should open its web app")
+
+        app.buttons["launcher-hide"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["launcher"].waitForNonExistence(timeout: 5), "Hide should remove the launcher")
+        let show = app.buttons["launcher-show"]
+        reach(app, show)
+        show.tap()
+        top(app)
+        XCTAssertTrue(app.descendants(matching: .any)["launcher"].waitForExistence(timeout: 5), "Show app launcher should bring it back")
+    }
 }

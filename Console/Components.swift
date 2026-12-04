@@ -298,3 +298,59 @@ struct DayTableView: View {
         .accessibilityIdentifier("day-table")
     }
 }
+
+/// The row of app icons at the top of the first screen (1.1.7). Tap an icon: that app
+/// opens. The small x hides the row; "Show app launcher" at the bottom brings it back.
+struct LauncherRow: View {
+    static let hiddenKey = "launcherHidden"
+    @EnvironmentObject var store: Store
+    @Environment(\.openURL) private var openURL
+    @AppStorage(LauncherRow.hiddenKey) private var hidden = false
+    @State private var opened: String?          // simulator tests only: which address a tap chose
+
+    private static let underTest = ProcessInfo.processInfo.arguments.contains("-uitest-mock")
+
+    var body: some View {
+        if let l = store.launcher, l.show, !l.apps.isEmpty, !hidden {
+            VStack(alignment: .trailing, spacing: 4) {
+                HStack(alignment: .top) {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(alignment: .top, spacing: 14) {
+                            ForEach(l.apps) { a in
+                                Button { open(a) } label: {
+                                    VStack(spacing: 5) {
+                                        AsyncImage(url: URL(string: a.icon)) { img in img.resizable().scaledToFill() }
+                                            placeholder: { RoundedRectangle(cornerRadius: 12).fill(Color(uiColor: .tertiarySystemFill)) }
+                                            .frame(width: 54, height: 54)
+                                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+                                        Text(a.name).font(.footnote).foregroundStyle(.primary).lineLimit(1)
+                                    }
+                                    .frame(minWidth: 60)
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityIdentifier("launch-\(a.name)")
+                            }
+                        }
+                        .padding(.vertical, 2)
+                    }
+                    Button { hidden = true } label: {
+                        Image(systemName: "xmark.circle.fill").font(.title3).foregroundStyle(.tertiary)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Hide the app launcher")
+                    .accessibilityIdentifier("launcher-hide")
+                }
+                if let o = opened { Text("Opened: \(o)").font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("launcher-opened") }
+            }
+            .padding(14)
+            .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color(uiColor: .secondarySystemGroupedBackground)))
+            .accessibilityIdentifier("launcher")
+        }
+    }
+
+    private func open(_ a: Launcher.App) {
+        guard let url = URL(string: a.open) else { return }
+        if Self.underTest { opened = a.open; return }   // the tests check the address, not other apps
+        openURL(url)
+    }
+}

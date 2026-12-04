@@ -37,6 +37,7 @@ final class MockServer: URLProtocol {
             case "/console/appstore": body = Self.appStore
             case "/console/cloudflare": body = Self.cloudflare
             case "/console/cronjobs": body = Self.cronJobs
+            case "/console/launcher": body = Self.launcher
             case "/console/projects": body = #"{"projects":[{"id":"fidunio-fef13","name":"FIDUNIO"},{"id":"scorecard-f41b8","name":"The Scorecard"}]}"#
             case "/console/cloud":
                 let project = Self.bodyOf(request)["project"] as? String ?? ""
@@ -122,6 +123,13 @@ final class MockServer: URLProtocol {
                  {"title":"Old job","on":false,"result":"Not run yet","ok":null,"lastRun":null,"nextRun":null,"seconds":null}]}
         """
     }
+
+    static let launcher = """
+    {"show":true,"apps":[
+     {"name":"Scorecard","icon":"https://www.cuberoot-systems.com/console/launcher/scorecard.png","open":"https://www.cuberoot-systems.com/scorecard/open/"},
+     {"name":"Marker","icon":"https://www.cuberoot-systems.com/console/launcher/marker.png","open":"shortcuts://run-shortcut?name=Open%20Marker"},
+     {"name":"Wire","icon":"https://www.cuberoot-systems.com/console/launcher/wire.png","open":"https://willyros01.github.io/balita/"}]}
+    """
 
     static let cloudflare = """
     {"day":"2026-12-04","resetsAt":"2026-12-05T00:00:00.000Z","today":{"requests":2240,"errors":1,"neurons":1761,"scans":3},

@@ -16,6 +16,7 @@ final class Store: ObservableObject {
     @Published var appStoreProblem: String?
     @Published var cloud: [ProjectUsage] = []
     @Published var cloudProblem: String?
+    @Published var launcher: Launcher?
     @Published var cronJobs: CronJobs?
     @Published var cronJobsProblem: String?
     /// The helper's one-line note per card (1.1.5): "people", "downloads", "marker",
@@ -37,12 +38,13 @@ final class Store: ObservableObject {
         async let a: Void = loadAppStore(session)
         async let f: Void = loadCloudflare(session)
         async let j: Void = loadCronJobs(session)
-        _ = await (p, d, m, c, a, f, j)
+        async let l: Void = loadLauncher(session)
+        _ = await (p, d, m, c, a, f, j, l)
         if session.signedIn { updatedAt = Date() }
     }
 
     func clear() {
-        people = nil; downloads = nil; marker = nil; cloud = []; appStore = nil; cloudflare = nil; cronJobs = nil; notes = [:]
+        people = nil; downloads = nil; marker = nil; cloud = []; appStore = nil; cloudflare = nil; cronJobs = nil; launcher = nil; notes = [:]
         peopleProblem = nil; downloadsProblem = nil; markerProblem = nil; cloudProblem = nil; appStoreProblem = nil; cloudflareProblem = nil; cronJobsProblem = nil
         updatedAt = nil
     }
@@ -75,6 +77,12 @@ final class Store: ObservableObject {
     private func loadAppStore(_ s: Session) async {
         do { let (v, n) = try await s.fetchNoted("/console/appstore", as: AppStoreFigures.self); appStore = v; notes["appstore"] = n; appStoreProblem = nil }
         catch { if !stopped(error) { appStoreProblem = text(error); notes["appstore"] = nil } }
+    }
+
+    /// The launcher is a convenience: if it cannot be read, the row is simply not shown.
+    private func loadLauncher(_ s: Session) async {
+        do { launcher = try await s.fetch("/console/launcher", as: Launcher.self) }
+        catch { if !stopped(error) { launcher = nil } }
     }
 
     private func loadCronJobs(_ s: Session) async {
