@@ -38,26 +38,29 @@ final class Store: ObservableObject {
         updatedAt = nil
     }
 
+    /// A request the app stopped itself: keep what is on screen, show no problem.
+    private func stopped(_ e: Error) -> Bool { if case ConsoleError.cancelled = e { return true }; return false }
+
     private func text(_ e: Error) -> String { (e as? LocalizedError)?.errorDescription ?? "Something went wrong. Pull down to try again." }
 
     private func loadPeople(_ s: Session) async {
         do { people = try await s.fetch("/console/people", as: People.self); peopleProblem = nil }
-        catch { peopleProblem = text(error) }
+        catch { if !stopped(error) { peopleProblem = text(error) } }
     }
 
     private func loadDownloads(_ s: Session) async {
         do { downloads = try await s.fetch("/console/downloads", as: Downloads.self); downloadsProblem = nil }
-        catch { downloadsProblem = text(error) }
+        catch { if !stopped(error) { downloadsProblem = text(error) } }
     }
 
     private func loadMarker(_ s: Session) async {
         do { marker = try await s.fetch("/console/marker", as: MarkerUsage.self); markerProblem = nil }
-        catch { markerProblem = text(error) }
+        catch { if !stopped(error) { markerProblem = text(error) } }
     }
 
     private func loadAppStore(_ s: Session) async {
         do { appStore = try await s.fetch("/console/appstore", as: AppStoreFigures.self); appStoreProblem = nil }
-        catch { appStoreProblem = text(error) }
+        catch { if !stopped(error) { appStoreProblem = text(error) } }
     }
 
     private func loadCloud(_ s: Session) async {
@@ -81,7 +84,7 @@ final class Store: ObservableObject {
             cloud = list.compactMap { got[$0.id] }
             cloudProblem = list.isEmpty ? "No Google projects can be read yet. Run cmv.txt in Cloud Shell once." : nil
         } catch {
-            cloudProblem = text(error)
+            if !stopped(error) { cloudProblem = text(error) }
         }
     }
 

@@ -22,6 +22,7 @@ enum ConsoleError: LocalizedError {
     case signedOut
     case notOwner
     case noUsageAccess
+    case cancelled
 
     var errorDescription: String? {
         switch self {
@@ -29,6 +30,7 @@ enum ConsoleError: LocalizedError {
         case .signedOut: return "Please sign in again."
         case .notOwner: return "This account is not the app owner. Sign in with your Scorecard owner email."
         case .noUsageAccess: return "Google usage can't be read yet. Run cmv.txt in Cloud Shell once."
+        case .cancelled: return "Stopped before it finished. Pull down to try again."
         }
     }
 }
@@ -85,6 +87,8 @@ enum Net {
             let (data, res) = try await session.data(for: req)
             return (data, (res as? HTTPURLResponse)?.statusCode ?? 0)
         } catch {
+            // A request stopped by the app itself (not the network) is not a connection problem.
+            if error is CancellationError || (error as? URLError)?.code == .cancelled { throw ConsoleError.cancelled }
             throw ConsoleError.message("No connection. Check the internet and pull down to try again.")
         }
     }

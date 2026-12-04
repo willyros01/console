@@ -140,7 +140,9 @@ struct OverviewView: View {
             }
             .background(Color(uiColor: .systemGroupedBackground))
             .navigationTitle("Console")
-            .refreshable { await store.refresh(session) }
+            // The refresh runs in its own task: pulling down must not cancel it half-way
+            // (that showed "No connection" on every card, Willy 3 Dec 2026).
+            .refreshable { await Task { await store.refresh(session) }.value }
             .alert("Sign out of Console?", isPresented: $askSignOut) {
                 Button("Cancel", role: .cancel) {}
                 Button("Sign out", role: .destructive) { session.signOut() }

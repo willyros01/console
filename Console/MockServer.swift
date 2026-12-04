@@ -8,7 +8,8 @@ final class MockServer: URLProtocol {
 
     override class func canInit(with request: URLRequest) -> Bool { true }
     override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
-    override func stopLoading() {}
+    private var stopped = false
+    override func stopLoading() { stopped = true }
 
     override func startLoading() {
         let url = request.url?.absoluteString ?? ""
@@ -43,9 +44,15 @@ final class MockServer: URLProtocol {
         }
         let res = HTTPURLResponse(url: request.url!, statusCode: status, httpVersion: "HTTP/1.1",
                                   headerFields: ["Content-Type": "application/json"])!
-        client?.urlProtocol(self, didReceive: res, cacheStoragePolicy: .notAllowed)
-        client?.urlProtocol(self, didLoad: Data(body.utf8))
-        client?.urlProtocolDidFinishLoading(self)
+        // Answer after a short wait, like the real network (a refresh that is cut short
+        // while waiting shows up in the tests, as it did on Willy's iPhone).
+        let delay: Double = path.hasPrefix("/console/") ? 0.8 : 0.2
+        DispatchQueue.global().asyncAfter(deadline: .now() + delay) { [weak self] in
+            guard let self, !self.stopped else { return }
+            self.client?.urlProtocol(self, didReceive: res, cacheStoragePolicy: .notAllowed)
+            self.client?.urlProtocol(self, didLoad: Data(body.utf8))
+            self.client?.urlProtocolDidFinishLoading(self)
+        }
     }
 
     private static func bodyOf(_ r: URLRequest) -> [String: Any] {

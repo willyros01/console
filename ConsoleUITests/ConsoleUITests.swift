@@ -138,4 +138,24 @@ final class ConsoleUITests: XCTestCase {
         XCTAssertTrue(text(app, "not the app owner").waitForExistence(timeout: 15), "A non-owner should be told and signed out")
         XCTAssertTrue(app.textFields["email"].exists, "It should be back on the sign-in screen")
     }
+
+    func test5_PullingDownUpdatesEveryCardWithoutErrors() {
+        let app = launch()
+        signIn(app, password: "right-password")
+        let scorecard = app.buttons["open-lastseen"]
+        XCTAssertTrue(scorecard.waitForExistence(timeout: 20), "The first load should fill the cards")
+
+        // Pull down from the top of the screen, twice, as Willy does
+        for round in 1...2 {
+            let list = app.scrollViews.firstMatch
+            list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15))
+                .press(forDuration: 0.1, thenDragTo: list.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.85)))
+            sleep(1)
+            let busy = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: text(app, "Updating"))
+            XCTAssertEqual(XCTWaiter.wait(for: [busy], timeout: 20), .completed, "Pull-down \(round) should finish updating")
+            XCTAssertFalse(text(app, "No connection").exists, "Pull-down \(round) must not show No connection")
+            XCTAssertFalse(text(app, "Stopped before").exists, "Pull-down \(round) must not stop half-way")
+            XCTAssertTrue(scorecard.exists && scorecard.label.contains("3"), "After pull-down \(round) the figures should still show")
+        }
+    }
 }
