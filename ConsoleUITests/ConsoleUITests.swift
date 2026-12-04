@@ -4,7 +4,20 @@
 import XCTest
 
 final class ConsoleUITests: XCTestCase {
-    override func setUp() { continueAfterFailure = false }
+    override func setUp() { continueAfterFailure = false; Self.closeApp() }
+
+    // Close the app at the end of every test and wait until it has really gone,
+    // so the next test never has to close a copy that is still shutting down
+    // (the simulator then sometimes gives up: "Failed to terminate", 4 Dec 2026).
+    override func tearDown() { Self.closeApp() }
+
+    private static func closeApp() {
+        let app = XCUIApplication()
+        if app.state != .notRunning {
+            app.terminate()
+            _ = app.wait(for: .notRunning, timeout: 30)
+        }
+    }
 
     private func launch(_ extra: [String] = [], reset: Bool = true) -> XCUIApplication {
         let app = XCUIApplication()
