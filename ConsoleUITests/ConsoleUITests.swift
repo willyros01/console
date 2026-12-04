@@ -82,7 +82,9 @@ final class ConsoleUITests: XCTestCase {
         XCTAssertTrue(store.waitForExistence(timeout: 10), "The App Store card should show")
         XCTAssertTrue(store.label.contains("37"), "The App Store card should show 37 downloads in 30 days")
         reach(app, store); store.tap()
-        XCTAssertTrue(app.buttons["app-111"].waitForExistence(timeout: 10), "Each app should be listed")
+        // 1.1.3: the day-by-day table now sits above the app list, so scroll down to it
+        sleep(1); reach(app, app.buttons["app-111"])
+        XCTAssertTrue(app.buttons["app-111"].exists, "Each app should be listed")
         app.buttons["app-111"].tap()
         XCTAssertTrue(text(app, "Canada").waitForExistence(timeout: 10), "Downloads by country should show")
         XCTAssertFalse(text(app, "United States").exists, "The US had no downloads in the last 30 days")
