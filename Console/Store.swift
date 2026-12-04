@@ -114,3 +114,31 @@ final class Store: ObservableObject {
         return w
     }
 }
+
+// MARK: - Coloured bars (1.1.2): one colour per project / app
+
+extension Store {
+    /// Paid hours each day this month, stacked by project (projects with no paid time left out; past 6, "Others").
+    var hoursSeries: (points: [StackedDayBars.Point], order: [String]) {
+        let used = cloud.compactMap { p -> (String, CloudUsage)? in p.usage.map { (p.project.name, $0) } }
+            .filter { $0.1.month.hours >= 0.005 }
+            .sorted { $0.1.month.hours > $1.1.month.hours }
+        var order = used.prefix(6).map { $0.0 }
+        var points: [StackedDayBars.Point] = []
+        for (i, pair) in used.enumerated() {
+            let (name, u) = pair
+            let label = i < 6 ? name : "Others"
+            for d in u.perDay { points.append(.init(date: Show.parseDay(d.day) ?? .distantPast, series: label, value: d.hours)) }
+        }
+        if used.count > 6 { order.append("Others") }
+        return (points, order)
+    }
+
+    /// Downloads each of the last 30 Apple days, stacked by app (apps without downloads left out).
+    var downloadSeries: (points: [StackedDayBars.Point], order: [String]) {
+        let apps = (appStore?.apps ?? []).filter { $0.days30 > 0 }.sorted { $0.days30 > $1.days30 }
+        let order = apps.map(\.name)
+        let points = apps.flatMap { a in a.daily.map { StackedDayBars.Point(date: $0.date, series: a.name, value: Double($0.downloads)) } }
+        return (points, order)
+    }
+}

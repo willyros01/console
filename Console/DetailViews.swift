@@ -15,9 +15,8 @@ struct CloudView: View {
                     Tile(value: String(format: "%.0f h", Store.freeHoursMonth), label: "Free, about")
                 }
                 UsageBar(used: store.monthHours, limit: Store.freeHoursMonth, tint: Palette.cloud)
-                if store.hoursPerDay.count > 1 {
-                    DayBars(points: store.hoursPerDay.map { DayBars.Point(date: $0.date, value: $0.hours) }, tint: Palette.cloud, unit: "Paid hours")
-                }
+                let hs = store.hoursSeries
+                if !hs.points.isEmpty { StackedDayBars(points: hs.points, order: hs.order, unit: "Paid hours") }
             } header: { Text("Paid hours each day").font(.title3.bold()) }
             Section {
                 ForEach(store.cloud) { p in
@@ -105,28 +104,18 @@ struct AppStoreView: View {
             if let a = store.appStore, let t = a.totals {
                 Section {
                     HStack(alignment: .top) {
-                        Tile(value: Show.number(t.days7), label: "Last 7 days")
                         Tile(value: Show.number(t.days30), label: "Last 30 days")
                         Tile(value: Show.number(t.year), label: "Last 12 months")
                     }
-                    DayBars(points: (a.daily ?? []).map { DayBars.Point(date: $0.date, value: Double($0.downloads)) }, tint: Palette.store, unit: "Downloads")
+                    let ds = store.downloadSeries
+                    if !ds.points.isEmpty { StackedDayBars(points: ds.points, order: ds.order, unit: "Downloads") }
                 } header: { Text("All apps, downloads each day").font(.title3.bold()) }
                 Section {
                     ForEach(a.apps ?? []) { app in
                         NavigationLink { AppDetailView(app: app) } label: {
-                            HStack(spacing: 14) {
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(app.name).font(.title3.bold())
-                                    Text("30 days \(Show.number(app.days30)) · 12 months \(Show.number(app.year))").font(.title3)
-                                }
-                                Spacer(minLength: 8)
-                                Chart(app.daily) { d in
-                                    BarMark(x: .value("Day", d.date, unit: .day), y: .value("Downloads", d.downloads))
-                                        .foregroundStyle(Palette.store)
-                                }
-                                .chartXAxis(.hidden).chartYAxis(.hidden)
-                                .frame(width: 110, height: 44)
-                                .accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(app.name).font(.headline)
+                                Text("30 days \(Show.number(app.days30)) · 12 months \(Show.number(app.year))").font(.subheadline).foregroundStyle(.secondary)
                             }
                             .padding(.vertical, 4)
                         }
@@ -135,7 +124,7 @@ struct AppStoreView: View {
                 } header: { Text("Each app").font(.title3.bold()) }
                 Section {
                     Text("First-time downloads, by Apple's day (Pacific time). Apple publishes each day the next morning; latest: \(Show.day(a.latestDay ?? "")).")
-                        .font(.body).foregroundStyle(.secondary)
+                        .font(.footnote).foregroundStyle(.secondary)
                 }
             } else if let problem = store.appStoreProblem {
                 Problem(text: problem)
@@ -155,13 +144,16 @@ struct AppDetailView: View {
             Section {
                 HStack(alignment: .top) {
                     Tile(value: Show.number(app.latest), label: "Latest day")
-                    Tile(value: Show.number(app.days7), label: "7 days")
-                    Tile(value: Show.number(app.days30), label: "30 days")
+                    Tile(value: Show.number(app.days30), label: "Last 30 days")
                 }
+                HStack(alignment: .top) {
+                    Tile(value: Show.number(app.year), label: "Last 12 months")
+                    Tile(value: Show.number(app.updates30), label: "Updates, 30 days")
+                }
+            }
+            Section {
                 DayBars(points: app.daily.map { DayBars.Point(date: $0.date, value: Double($0.downloads)) }, tint: Palette.store, unit: "Downloads")
-                Row(label: "Last 12 months", value: Show.number(app.year))
-                Row(label: "Updates, 30 days", value: Show.number(app.updates30))
-            } header: { Text("Downloads each day").font(.title3.bold()) }
+            } header: { Text("Downloads each day").font(.headline) }
             Section {
                 Picker("Period", selection: $year) {
                     Text("30 days").tag(false)
@@ -172,12 +164,9 @@ struct AppDetailView: View {
                 if countries.isEmpty {
                     Text("No downloads in this period.").font(.title3).foregroundStyle(.secondary)
                 } else {
-                    RankBars(items: countries.prefix(8).map { RankBars.Item(label: "\($0.flag) \($0.name)", value: Double($0.downloads)) }, tint: Palette.store)
-                    ForEach(countries) { c in
-                        Row(label: "\(c.flag) \(c.name)", value: Show.number(c.downloads))
-                    }
+                    ColourList(items: countries.map { ColourList.Item(label: "\($0.flag) \($0.name)", value: $0.downloads) })
                 }
-            } header: { Text("Countries").font(.title3.bold()) }
+            } header: { Text("Countries").font(.headline) }
         }
         .navigationTitle(app.name)
     }
@@ -199,8 +188,8 @@ struct LastSeenView: View {
                     HStack(alignment: .top) {
                         Tile(value: String(p.seenToday), label: "Seen today", tint: Palette.scorecard)
                         Tile(value: String(p.seen7), label: "In 7 days")
-                        Tile(value: String(p.notSeen), label: "Not seen yet")
                     }
+                    Tile(value: String(p.notSeen), label: "Not seen yet")
                 }
                 Section {
                     ForEach(p.lastSeen) { person in
@@ -236,25 +225,15 @@ struct DownloadsView: View {
                     HStack(alignment: .top) {
                         Tile(value: String(d.totals.today), label: "Today")
                         Tile(value: String(d.totals.yesterday), label: "Yesterday")
-                        Tile(value: Show.number(d.totals.total), label: "All time")
                     }
-                } header: { Text("All apps").font(.title3.bold()) }
+                    Tile(value: Show.number(d.totals.total), label: "All time")
+                } header: { Text("All apps").font(.headline) }
                 Section {
-                    RankBars(items: d.apps.filter { $0.total > 0 }.sorted { $0.total > $1.total }
-                        .map { RankBars.Item(label: $0.app, value: Double($0.total)) }, tint: Palette.clicks)
-                } header: { Text("All time, by app").font(.title3.bold()) }
+                    ColourList(items: d.apps.sorted { $0.total > $1.total }
+                        .map { ColourList.Item(label: $0.app, value: $0.total, detail: "Today \($0.today) · yesterday \($0.yesterday)") })
+                } header: { Text("Each app, all time").font(.headline) }
                 Section {
-                    ForEach(d.apps) { a in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(a.app).font(.title3.bold())
-                            Text("Today \(a.today) · yesterday \(a.yesterday) · all time \(Show.number(a.total))").font(.title3)
-                        }
-                        .padding(.vertical, 4)
-                        .accessibilityElement(children: .combine)
-                    }
-                } header: { Text("Each app").font(.title3.bold()) }
-                Section {
-                    Text("Download-link clicks on the Cuberoot site, not verified installs.").font(.body).foregroundStyle(.secondary)
+                    Text("Download-link clicks on the Cuberoot site, not verified installs.").font(.footnote).foregroundStyle(.secondary)
                 }
             } else if let problem = store.downloadsProblem {
                 Problem(text: problem)

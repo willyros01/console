@@ -12,7 +12,6 @@ struct ConsoleApp: App {
             RootView()
                 .environmentObject(session)
                 .environmentObject(store)
-                .dynamicTypeSize(.xxLarge ... .accessibility3)   // large text always (Willy's eyes)
         }
     }
 }
@@ -21,11 +20,13 @@ struct RootView: View {
     @EnvironmentObject var session: Session
     @EnvironmentObject var store: Store
     @Environment(\.scenePhase) private var phase
+    @AppStorage(TextSize.key) private var size = TextSize.large.rawValue   // A+ to start, like The Scorecard
 
     var body: some View {
         Group {
             if session.signedIn { OverviewView() } else { SignInView() }
         }
+        .dynamicTypeSize((TextSize(rawValue: size) ?? .large).dynamic)
         .onChange(of: session.signedIn) { _, now in
             if now { Task { await store.refresh(session) } } else { store.clear() }
         }
@@ -109,6 +110,7 @@ struct OverviewView: View {
     @EnvironmentObject var session: Session
     @EnvironmentObject var store: Store
     @State private var askSignOut = false
+    @AppStorage(TextSize.key) private var size = TextSize.large.rawValue
     @Environment(\.horizontalSizeClass) private var width
 
     var body: some View {
@@ -140,6 +142,21 @@ struct OverviewView: View {
             }
             .background(Color(uiColor: .systemGroupedBackground))
             .navigationTitle("Console")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    // One small button, like The Scorecard's: each tap goes A -> A+ -> A++ -> A
+                    let now = TextSize(rawValue: size) ?? .large
+                    Button { size = now.next.rawValue } label: {
+                        Text(now.label).font(.system(size: 14, weight: .semibold)).frame(minWidth: 30)
+                    }
+                    .buttonStyle(.bordered)
+                    .buttonBorderShape(.capsule)
+                    .controlSize(.small)
+                    .dynamicTypeSize(.large)
+                    .accessibilityLabel("Text size \(now.label)")
+                    .accessibilityIdentifier("text-size")
+                }
+            }
             // The refresh runs in its own task: pulling down must not cancel it half-way
             // (that showed "No connection" on every card, Willy 3 Dec 2026).
             .refreshable { await Task { await store.refresh(session) }.value }
@@ -164,10 +181,11 @@ struct OverviewView: View {
                 }
                 UsageBar(used: store.monthHours, limit: Store.freeHoursMonth, tint: Palette.cloud)
                 Text(String(format: "%.0f%% of about %.0f free hours a month", 100 * store.monthHours / Store.freeHoursMonth, Store.freeHoursMonth))
-                    .font(.body).foregroundStyle(.secondary)
+                    .font(.subheadline).foregroundStyle(.secondary)
                     .accessibilityIdentifier("cloud-share")
-                if store.hoursPerDay.count > 1 {
-                    DayBars(points: store.hoursPerDay.map { DayBars.Point(date: $0.date, value: $0.hours) }, tint: Palette.cloud, unit: "Paid hours", height: 130)
+                let hs = store.hoursSeries
+                if !hs.points.isEmpty {
+                    StackedDayBars(points: hs.points, order: hs.order, unit: "Paid hours", height: 120)
                 }
             }
         }
@@ -187,7 +205,8 @@ struct OverviewView: View {
                         Tile(value: Show.number(t.latest), label: "Downloads \(Show.day(a.latestDay ?? ""))")
                         Tile(value: Show.number(t.days30), label: "Last 30 days")
                     }
-                    DayBars(points: (a.daily ?? []).map { DayBars.Point(date: $0.date, value: Double($0.downloads)) }, tint: Palette.store, unit: "Downloads", height: 130)
+                    let ds = store.downloadSeries
+                    if !ds.points.isEmpty { StackedDayBars(points: ds.points, order: ds.order, unit: "Downloads", height: 120) }
                 } else {
                     Text("Apple's figures are not in yet. They are read twice a day.").font(.title3).foregroundStyle(.secondary)
                 }

@@ -9,6 +9,24 @@ enum Palette {
     static let clicks = Color(red: 0.55, green: 0.36, blue: 0.85)
     static let marker = Color(red: 0.93, green: 0.55, blue: 0.13)
     static let warn = Color(red: 0.86, green: 0.20, blue: 0.18)
+    /// A colour for each app, project or country (1.1.2), different in hue and lightness.
+    static let series: [Color] = [
+        Color(red: 0.22, green: 0.54, blue: 0.87), Color(red: 0.11, green: 0.62, blue: 0.46),
+        Color(red: 0.85, green: 0.35, blue: 0.19), Color(red: 0.50, green: 0.47, blue: 0.87),
+        Color(red: 0.83, green: 0.33, blue: 0.49), Color(red: 0.94, green: 0.62, blue: 0.15),
+        Color(red: 0.39, green: 0.60, blue: 0.13), Color(red: 0.10, green: 0.70, blue: 0.80),
+        Color(red: 0.60, green: 0.40, blue: 0.25), Color(red: 0.55, green: 0.55, blue: 0.58),
+    ]
+    static func colour(_ i: Int) -> Color { series[i % series.count] }
+}
+
+/// The text size, chosen with one small button like The Scorecard's: A, A+, A++ (1.1.2).
+enum TextSize: Int, CaseIterable {
+    case normal = 0, large = 1, huge = 2
+    var label: String { ["A", "A+", "A++"][rawValue] }
+    var dynamic: DynamicTypeSize { [.large, .xLarge, .xxxLarge][rawValue] }
+    var next: TextSize { TextSize(rawValue: (rawValue + 1) % 3) ?? .large }
+    static let key = "textSize"
 }
 
 /// A rounded card with a coloured title line.
@@ -44,8 +62,8 @@ struct Tile: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(value).font(.title.weight(.bold)).foregroundStyle(tint).minimumScaleFactor(0.6).lineLimit(1)
-            Text(label).font(.body).foregroundStyle(.secondary).lineLimit(2)
+            Text(value).font(.title2.weight(.bold)).foregroundStyle(tint).minimumScaleFactor(0.5).lineLimit(1)
+            Text(label).font(.subheadline).foregroundStyle(.secondary).lineLimit(2).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
@@ -67,16 +85,16 @@ struct DayBars: View {
                 .cornerRadius(3)
         }
         .chartXAxis {
-            AxisMarks(values: .stride(by: .day, count: max(1, points.count / 4))) { _ in
+            AxisMarks(values: .automatic(desiredCount: 3)) { _ in
                 AxisGridLine()
                 AxisValueLabel(format: .dateTime.month(.abbreviated).day(), centered: false)
-                    .font(.footnote.weight(.semibold))
+                    .font(.caption.weight(.semibold))
             }
         }
         .chartYAxis {
             AxisMarks(position: .leading) { _ in
                 AxisGridLine()
-                AxisValueLabel().font(.footnote.weight(.semibold))
+                AxisValueLabel().font(.caption.weight(.semibold))
             }
         }
         .frame(height: height)
@@ -104,24 +122,86 @@ struct UsageBar: View {
     }
 }
 
-/// Horizontal bars for a ranked list (countries, apps).
-struct RankBars: View {
-    struct Item: Identifiable { let label: String; let value: Double; var id: String { label } }
-    let items: [Item]
-    let tint: Color
+/// Bars per day, one colour per app or project, stacked, with a key underneath (1.1.2).
+struct StackedDayBars: View {
+    struct Point: Identifiable { let date: Date; let series: String; let value: Double; var id: String { "\(series)|\(date.timeIntervalSince1970)" } }
+    let points: [Point]
+    let order: [String]          // series names, in colour order
+    let unit: String
+    var height: CGFloat = 150
 
     var body: some View {
-        Chart(items) { i in
-            BarMark(x: .value("Count", i.value), y: .value("Name", i.label))
-                .foregroundStyle(tint.gradient)
-                .cornerRadius(3)
-                .annotation(position: .trailing) {
-                    Text(Show.number(Int(i.value))).font(.footnote.weight(.bold))
-                }
+        Chart(points) { p in
+            BarMark(x: .value("Day", p.date, unit: .day), y: .value(unit, p.value))
+                .foregroundStyle(by: .value("Name", p.series))
         }
-        .chartXAxis(.hidden)
-        .chartYAxis { AxisMarks { _ in AxisValueLabel().font(.body.weight(.semibold)) } }
-        .frame(height: CGFloat(max(1, items.count)) * 44 + 10)
+        .chartForegroundStyleScale(domain: order, range: order.indices.map { Palette.colour($0) })
+        .chartLegend(position: .bottom, alignment: .leading, spacing: 8) {
+            FlowKey(names: order)
+        }
+        .chartXAxis {
+            AxisMarks(values: .automatic(desiredCount: 3)) { _ in
+                AxisGridLine()
+                AxisValueLabel(format: .dateTime.month(.abbreviated).day(), centered: false).font(.caption.weight(.semibold))
+            }
+        }
+        .chartYAxis {
+            AxisMarks(position: .leading) { _ in
+                AxisGridLine()
+                AxisValueLabel().font(.caption.weight(.semibold))
+            }
+        }
+        .frame(height: height + CGFloat((order.count + 1) / 2) * 22)
+        .accessibilityLabel("\(unit) per day")
+    }
+}
+
+/// The colour key: two names to a line, so it never runs off the screen.
+struct FlowKey: View {
+    let names: [String]
+    var body: some View {
+        let cols = [GridItem(.flexible(), alignment: .leading), GridItem(.flexible(), alignment: .leading)]
+        LazyVGrid(columns: cols, alignment: .leading, spacing: 4) {
+            ForEach(Array(names.enumerated()), id: \.offset) { i, n in
+                HStack(spacing: 6) {
+                    RoundedRectangle(cornerRadius: 2).fill(Palette.colour(i)).frame(width: 10, height: 10)
+                    Text(n).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                }
+            }
+        }
+    }
+}
+
+/// A ranked list: name and number on one line, a coloured bar under it (1.1.2:
+/// replaces the chart with names over the bars and the second, text-only list).
+struct ColourList: View {
+    struct Item: Identifiable { let label: String; let value: Int; var detail: String? = nil; var id: String { label } }
+    let items: [Item]
+
+    var body: some View {
+        let top = max(1, items.map(\.value).max() ?? 1)
+        VStack(alignment: .leading, spacing: 12) {
+            ForEach(Array(items.enumerated()), id: \.element.id) { i, item in
+                VStack(alignment: .leading, spacing: 5) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(item.label).font(.body)
+                        Spacer(minLength: 8)
+                        Text(Show.number(item.value)).font(.body.weight(.bold))
+                    }
+                    GeometryReader { g in
+                        ZStack(alignment: .leading) {
+                            Capsule().fill(Color(uiColor: .tertiarySystemFill))
+                            Capsule().fill(Palette.colour(i))
+                                .frame(width: item.value > 0 ? max(8, g.size.width * CGFloat(item.value) / CGFloat(top)) : 0)
+                        }
+                    }
+                    .frame(height: 8)
+                    if let d = item.detail { Text(d).font(.subheadline).foregroundStyle(.secondary) }
+                }
+                .accessibilityElement(children: .combine)
+            }
+        }
+        .padding(.vertical, 4)
     }
 }
 

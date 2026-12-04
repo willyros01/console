@@ -105,7 +105,7 @@ final class Session: ObservableObject {
 
     init() {
         #if DEBUG
-        if ProcessInfo.processInfo.arguments.contains("-uitest-reset") { Keychain.delete(Session.refreshKey) }
+        if ProcessInfo.processInfo.arguments.contains("-uitest-reset") { Keychain.delete(Session.refreshKey); UserDefaults.standard.removeObject(forKey: TextSize.key) }
         #endif
         signedIn = Keychain.read(Session.refreshKey) != nil
     }

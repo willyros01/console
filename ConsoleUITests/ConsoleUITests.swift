@@ -158,4 +158,19 @@ final class ConsoleUITests: XCTestCase {
             XCTAssertTrue(scorecard.exists && scorecard.label.contains("3"), "After pull-down \(round) the figures should still show")
         }
     }
+
+    func test6_TheTextSizeButtonGoesAThroughAPlusPlusAndBack() {
+        let app = launch()
+        signIn(app, password: "right-password")
+        let size = app.buttons["text-size"]
+        XCTAssertTrue(size.waitForExistence(timeout: 20), "The text size button should be at the top right")
+        XCTAssertTrue(size.label.hasSuffix("A+"), "It should start at A+, like The Scorecard")
+        size.tap()
+        XCTAssertTrue(app.buttons["text-size"].label.hasSuffix("A++"), "One tap: A++")
+        app.buttons["text-size"].tap()
+        XCTAssertTrue(app.buttons["text-size"].label.hasSuffix(" A"), "Two taps: A")
+        app.buttons["text-size"].tap()
+        XCTAssertTrue(app.buttons["text-size"].label.hasSuffix("A+"), "Three taps: back to A+")
+        XCTAssertTrue(app.buttons["open-lastseen"].exists, "The cards stay on screen while the size changes")
+    }
 }
