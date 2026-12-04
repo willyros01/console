@@ -16,12 +16,21 @@ final class ConsoleUITests: XCTestCase {
     private func signIn(_ app: XCUIApplication, password: String) {
         let email = app.textFields["email"]
         XCTAssertTrue(email.waitForExistence(timeout: 15), "The sign-in screen should show first")
-        email.tap()
-        email.typeText("owner@example.com")
-        let pw = app.secureTextFields["password"]
-        pw.tap()
-        pw.typeText(password)
+        type(app, email, "owner@example.com")
+        type(app, app.secureTextFields["password"], password)
         app.buttons["signin"].tap()
+    }
+
+    /// Tap a field until the keyboard is really up, then type (a single tap
+    /// sometimes leaves the field without focus in the simulator).
+    private func type(_ app: XCUIApplication, _ field: XCUIElement, _ text: String) {
+        var focused = false
+        for _ in 0..<5 {
+            field.tap()
+            if app.keyboards.firstMatch.waitForExistence(timeout: 3) { focused = true; break }
+        }
+        XCTAssertTrue(focused, "The keyboard should come up when a field is tapped")
+        field.typeText(text)
     }
 
     private func text(_ app: XCUIApplication, _ s: String) -> XCUIElement {
