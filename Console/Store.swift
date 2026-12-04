@@ -16,6 +16,11 @@ final class Store: ObservableObject {
     @Published var appStoreProblem: String?
     @Published var cloud: [ProjectUsage] = []
     @Published var cloudProblem: String?
+    @Published var cronJobs: CronJobs?
+    @Published var cronJobsProblem: String?
+    /// The helper's one-line note per card (1.1.5): "people", "downloads", "marker",
+    /// "cloud", "appstore", "cloudflare", "cronjobs".
+    @Published var notes: [String: String] = [:]
     @Published var loading = false
     @Published var updatedAt: Date?
 
@@ -31,13 +36,14 @@ final class Store: ObservableObject {
         async let c: Void = loadCloud(session)
         async let a: Void = loadAppStore(session)
         async let f: Void = loadCloudflare(session)
-        _ = await (p, d, m, c, a, f)
+        async let j: Void = loadCronJobs(session)
+        _ = await (p, d, m, c, a, f, j)
         if session.signedIn { updatedAt = Date() }
     }
 
     func clear() {
-        people = nil; downloads = nil; marker = nil; cloud = []; appStore = nil; cloudflare = nil
-        peopleProblem = nil; downloadsProblem = nil; markerProblem = nil; cloudProblem = nil; appStoreProblem = nil; cloudflareProblem = nil
+        people = nil; downloads = nil; marker = nil; cloud = []; appStore = nil; cloudflare = nil; cronJobs = nil; notes = [:]
+        peopleProblem = nil; downloadsProblem = nil; markerProblem = nil; cloudProblem = nil; appStoreProblem = nil; cloudflareProblem = nil; cronJobsProblem = nil
         updatedAt = nil
     }
 
@@ -47,33 +53,40 @@ final class Store: ObservableObject {
     private func text(_ e: Error) -> String { (e as? LocalizedError)?.errorDescription ?? "Something went wrong. Pull down to try again." }
 
     private func loadPeople(_ s: Session) async {
-        do { people = try await s.fetch("/console/people", as: People.self); peopleProblem = nil }
-        catch { if !stopped(error) { peopleProblem = text(error) } }
+        do { let (v, n) = try await s.fetchNoted("/console/people", as: People.self); people = v; notes["people"] = n; peopleProblem = nil }
+        catch { if !stopped(error) { peopleProblem = text(error); notes["people"] = nil } }
     }
 
     private func loadDownloads(_ s: Session) async {
-        do { downloads = try await s.fetch("/console/downloads", as: Downloads.self); downloadsProblem = nil }
-        catch { if !stopped(error) { downloadsProblem = text(error) } }
+        do { let (v, n) = try await s.fetchNoted("/console/downloads", as: Downloads.self); downloads = v; notes["downloads"] = n; downloadsProblem = nil }
+        catch { if !stopped(error) { downloadsProblem = text(error); notes["downloads"] = nil } }
     }
 
     private func loadMarker(_ s: Session) async {
-        do { marker = try await s.fetch("/console/marker", as: MarkerUsage.self); markerProblem = nil }
-        catch { if !stopped(error) { markerProblem = text(error) } }
+        do { let (v, n) = try await s.fetchNoted("/console/marker", as: MarkerUsage.self); marker = v; notes["marker"] = n; markerProblem = nil }
+        catch { if !stopped(error) { markerProblem = text(error); notes["marker"] = nil } }
     }
 
     private func loadCloudflare(_ s: Session) async {
-        do { cloudflare = try await s.fetch("/console/cloudflare", as: CloudflareStats.self); cloudflareProblem = nil }
-        catch { if !stopped(error) { cloudflareProblem = text(error) } }
+        do { let (v, n) = try await s.fetchNoted("/console/cloudflare", as: CloudflareStats.self); cloudflare = v; notes["cloudflare"] = n; cloudflareProblem = nil }
+        catch { if !stopped(error) { cloudflareProblem = text(error); notes["cloudflare"] = nil } }
     }
 
     private func loadAppStore(_ s: Session) async {
-        do { appStore = try await s.fetch("/console/appstore", as: AppStoreFigures.self); appStoreProblem = nil }
-        catch { if !stopped(error) { appStoreProblem = text(error) } }
+        do { let (v, n) = try await s.fetchNoted("/console/appstore", as: AppStoreFigures.self); appStore = v; notes["appstore"] = n; appStoreProblem = nil }
+        catch { if !stopped(error) { appStoreProblem = text(error); notes["appstore"] = nil } }
+    }
+
+    private func loadCronJobs(_ s: Session) async {
+        do { let (v, n) = try await s.fetchNoted("/console/cronjobs", as: CronJobs.self); cronJobs = v; notes["cronjobs"] = n; cronJobsProblem = nil }
+        catch { if !stopped(error) { cronJobsProblem = text(error); notes["cronjobs"] = nil } }
     }
 
     private func loadCloud(_ s: Session) async {
         do {
-            let list = try await s.fetch("/console/projects", as: ProjectList.self).projects
+            let (pl, n) = try await s.fetchNoted("/console/projects", as: ProjectList.self)
+            let list = pl.projects
+            notes["cloud"] = n
             var got: [String: ProjectUsage] = [:]
             await withTaskGroup(of: ProjectUsage.self) { group in
                 for p in list {

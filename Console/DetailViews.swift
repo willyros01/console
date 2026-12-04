@@ -365,3 +365,58 @@ struct CloudflareDays: View {
         .accessibilityIdentifier("cloudflare-table")
     }
 }
+
+// MARK: - Scheduled jobs on cron-job.org (1.1.5)
+
+enum CronLine {
+    /// "9:17 am", "yesterday 2:00 am", "Dec 1, 2:00 am"
+    static func when(_ iso: String?) -> String? {
+        guard let d = Show.date(iso) else { return nil }
+        let cal = Calendar.current
+        if cal.isDateInToday(d) { return Show.clock(d) }
+        if cal.isDateInYesterday(d) { return "yesterday \(Show.clock(d))" }
+        if cal.isDateInTomorrow(d) { return "tomorrow \(Show.clock(d))" }
+        return "\(Show.shortDay(d)), \(Show.clock(d))"
+    }
+
+    /// "Passed 9:17 am · 2.6 s"
+    static func result(_ j: CronJobs.Job) -> String {
+        var parts = [j.result + (when(j.lastRun).map { " " + $0 } ?? "")]
+        if let s = j.seconds, j.lastRun != nil { parts.append(String(format: "%.1f s", s)) }
+        return parts.joined(separator: " · ")
+    }
+}
+
+struct CronJobsView: View {
+    @EnvironmentObject var store: Store
+
+    var body: some View {
+        List {
+            if let c = store.cronJobs {
+                Section {
+                    ForEach(c.jobs) { j in
+                        HStack(alignment: .top, spacing: 12) {
+                            Image(systemName: !j.on ? "pause.circle" : j.ok == true ? "checkmark.circle.fill" : j.ok == false ? "xmark.octagon.fill" : "circle")
+                                .font(.title3)
+                                .foregroundStyle(!j.on ? Color.secondary : j.ok == false ? Palette.warn : j.ok == true ? Color.green : Color.secondary)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(j.title).font(.body.weight(.semibold))
+                                Text(j.on ? CronLine.result(j) : "Switched off").font(.subheadline)
+                                    .foregroundStyle(j.ok == false && j.on ? Palette.warn : Color.secondary)
+                                if j.on, let next = CronLine.when(j.nextRun) {
+                                    Text("Next run \(next)").font(.subheadline).foregroundStyle(.secondary)
+                                }
+                            }
+                        }
+                        .padding(.vertical, 2)
+                    }
+                } footer: {
+                    if let n = store.notes["cronjobs"] { Text(n).font(.footnote) }
+                }
+            } else if let problem = store.cronJobsProblem {
+                Problem(text: problem)
+            }
+        }
+        .navigationTitle("Scheduled jobs")
+    }
+}

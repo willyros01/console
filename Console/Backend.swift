@@ -186,4 +186,24 @@ final class Session: ObservableObject {
         do { return try JSONDecoder().decode(T.self, from: data) }
         catch { throw ConsoleError.message("The helper's answer could not be read. Please tell Claude.") }
     }
+
+    /// The same, plus the helper's own one-line note for the card, if it sent one (1.1.5).
+    /// The helper writes the text; the app only shows it.
+    func fetchNoted<T: Decodable>(_ path: String, body: [String: Any] = [:], as type: T.Type) async throws -> (T, String?) {
+        let n = try await fetch(path, body: body, as: Noted<T>.self)
+        return (n.value, n.note)
+    }
+}
+
+/// Reads any answer and its optional "note" line in one go.
+struct Noted<T: Decodable>: Decodable {
+    let value: T
+    let note: String?
+    private enum K: String, CodingKey { case note }
+    init(from decoder: Decoder) throws {
+        value = try T(from: decoder)
+        let c = try decoder.container(keyedBy: K.self)
+        let n = try c.decodeIfPresent(String.self, forKey: .note)?.trimmingCharacters(in: .whitespacesAndNewlines)
+        note = (n?.isEmpty ?? true) ? nil : n
+    }
 }

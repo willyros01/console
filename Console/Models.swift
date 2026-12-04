@@ -216,3 +216,22 @@ struct CloudflareStats: Decodable {
     struct Helper: Decodable, Identifiable { let name: String; let requests: Int; let errors: Int; let cpuMs: Double; var id: String { name } }
     struct Day: Decodable, Identifiable { let day: String; let requests: Int; let errors: Int; let neurons: Int; let scans: Int; var id: String { day } }
 }
+
+/// Willy's cron-job.org jobs (1.1.5), worked out by the helper (cronjobs.js).
+struct CronJobs: Decodable {
+    let readAt: String
+    let total: Int
+    let on: Int
+    let failing: Int
+    let jobs: [Job]
+    struct Job: Decodable, Identifiable {
+        let title: String
+        let on: Bool
+        let result: String
+        let ok: Bool?
+        let lastRun: String?
+        let nextRun: String?
+        let seconds: Double?
+        var id: String { title }
+    }
+}

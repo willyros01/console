@@ -36,6 +36,7 @@ final class MockServer: URLProtocol {
             case "/console/marker": body = Self.marker
             case "/console/appstore": body = Self.appStore
             case "/console/cloudflare": body = Self.cloudflare
+            case "/console/cronjobs": body = Self.cronJobs
             case "/console/projects": body = #"{"projects":[{"id":"fidunio-fef13","name":"FIDUNIO"},{"id":"scorecard-f41b8","name":"The Scorecard"}]}"#
             case "/console/cloud":
                 let project = Self.bodyOf(request)["project"] as? String ?? ""
@@ -101,12 +102,24 @@ final class MockServer: URLProtocol {
         let fair = series { $0 == 29 ? 6 : 1 }, marker = series { $0 == 29 ? 2 : 0 }, all = series { $0 == 29 ? 8 : 1 }
         return """
         {"ready":true,"latestDay":"\(days[29])","updatedAt":"2026-12-03T13:30:00Z","daysKept":365,
+         "note":"Apple last checked 10:52 am: Dec 3 not ready yet. Next try within the hour.",
          "totals":{"latest":8,"days7":14,"days30":37,"year":120},"daily":[\(all)],
          "apps":[{"id":"111","name":"Fairpot","latest":6,"days7":12,"days30":35,"year":110,"updates30":4,"daily":[\(fair)],
                   "countries30":[{"code":"CA","downloads":30},{"code":"PH","downloads":5}],
                   "countriesYear":[{"code":"CA","downloads":80},{"code":"PH","downloads":20},{"code":"US","downloads":10}]},
                  {"id":"222","name":"The Marker: Golf Scorecard","latest":2,"days7":2,"days30":2,"year":10,"updates30":0,"daily":[\(marker)],
                   "countries30":[{"code":"CA","downloads":2}],"countriesYear":[{"code":"CA","downloads":10}]}]}
+        """
+    }
+
+    static var cronJobs: String {
+        let f = ISO8601DateFormatter()
+        let ago = f.string(from: Date().addingTimeInterval(-3600)), next = f.string(from: Date().addingTimeInterval(7200))
+        return """
+        {"readAt":"\(ago)","total":3,"on":2,"failing":1,"note":"Read from cron-job.org at 11:05 am",
+         "jobs":[{"title":"Scorecard nightly backup","on":true,"result":"Failed: took too long","ok":false,"lastRun":"\(ago)","nextRun":"\(next)","seconds":30.0},
+                 {"title":"Wire news","on":true,"result":"Passed","ok":true,"lastRun":"\(ago)","nextRun":"\(next)","seconds":0.5},
+                 {"title":"Old job","on":false,"result":"Not run yet","ok":null,"lastRun":null,"nextRun":null,"seconds":null}]}
         """
     }
 

@@ -238,4 +238,28 @@ final class ConsoleUITests: XCTestCase {
         XCTAssertTrue(text(app, "Dec 4 (so far)").exists, "Today should say so far")
         XCTAssertTrue(text(app, "6,460").exists, "The month's AI total should be 6,460 neurons")
     }
+
+    func test9_ScheduledJobsCardNamesAFailingJobAndHelperNotesShow() {
+        let app = launch()
+        signIn(app, password: "right-password")
+        let jobs = app.buttons["open-cronjobs"]
+        XCTAssertTrue(jobs.waitForExistence(timeout: 20), "The Scheduled jobs card should show")
+        reach(app, jobs)
+        XCTAssertTrue(text(app, "Jobs switched on").exists, "The card should count the jobs switched on")
+        XCTAssertTrue(text(app, "Failing now").exists, "The card should count the failing jobs")
+        XCTAssertTrue(text(app, "Scorecard nightly backup").exists, "A failing job should be named on the card")
+        XCTAssertTrue(text(app, "Read from cron-job.org at 11:05 am").exists, "The helper's note should show under the card")
+        jobs.tap()
+
+        XCTAssertTrue(text(app, "Wire news").waitForExistence(timeout: 10), "Every job should be listed")
+        XCTAssertTrue(text(app, "Failed: took too long").exists, "A failure should be said in plain words")
+        XCTAssertTrue(text(app, "Switched off").exists, "A job that is off should say so")
+        XCTAssertTrue(text(app, "Next run").exists, "Each job that is on should say when it runs next")
+        back(app)
+
+        top(app)
+        let note = text(app, "Apple last checked 10:52 am")
+        reach(app, note)
+        XCTAssertTrue(note.exists, "The App Store card should show the helper's note")
+    }
 }

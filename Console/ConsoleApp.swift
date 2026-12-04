@@ -132,9 +132,10 @@ struct OverviewView: View {
                             GridRow(alignment: .top) { cloudCard; cloudflareCard }
                             GridRow(alignment: .top) { appStoreCard; scorecardCard }
                             GridRow(alignment: .top) { clicksCard; markerCard }
+                            GridRow(alignment: .top) { cronCard; Color.clear.gridCellUnsizedAxes([.horizontal, .vertical]) }
                         }
                     } else {
-                        VStack(spacing: 18) { cloudCard; cloudflareCard; appStoreCard; scorecardCard; clicksCard; markerCard }
+                        VStack(spacing: 18) { cloudCard; cloudflareCard; appStoreCard; scorecardCard; clicksCard; markerCard; cronCard }
                     }
                     footer
                 }
@@ -170,7 +171,7 @@ struct OverviewView: View {
 
     // Google Cloud
     @ViewBuilder private var cloudCard: some View {
-        let card = Card(title: "Google Cloud", symbol: "cloud.fill", tint: Palette.cloud, chevron: !store.cloud.isEmpty) {
+        let card = Card(title: "Google Cloud", symbol: "cloud.fill", tint: Palette.cloud, chevron: !store.cloud.isEmpty, note: store.notes["cloud"]) {
             if let problem = store.cloudProblem { Problem(text: problem) }
             else if store.cloud.isEmpty { Waiting() }
             else {
@@ -196,7 +197,7 @@ struct OverviewView: View {
 
     // Cloudflare (1.1.4): today's requests and AI allowance, against the free daily limits
     @ViewBuilder private var cloudflareCard: some View {
-        let card = Card(title: "Cloudflare", symbol: "network", tint: Palette.marker, chevron: store.cloudflare != nil) {
+        let card = Card(title: "Cloudflare", symbol: "network", tint: Palette.marker, chevron: store.cloudflare != nil, note: store.notes["cloudflare"]) {
             if let problem = store.cloudflareProblem { Problem(text: problem) }
             else if let c = store.cloudflare {
                 HStack(alignment: .top) {
@@ -223,7 +224,7 @@ struct OverviewView: View {
     // App Store
     @ViewBuilder private var appStoreCard: some View {
         let ready = store.appStore?.ready == true
-        let card = Card(title: "App Store", symbol: "apple.logo", tint: Palette.store, chevron: ready) {
+        let card = Card(title: "App Store", symbol: "apple.logo", tint: Palette.store, chevron: ready, note: store.notes["appstore"]) {
             if let problem = store.appStoreProblem { Problem(text: problem) }
             else if let a = store.appStore {
                 if let t = a.totals, ready {
@@ -244,7 +245,7 @@ struct OverviewView: View {
 
     // The Scorecard
     @ViewBuilder private var scorecardCard: some View {
-        let card = Card(title: "The Scorecard", symbol: "figure.golf", tint: Palette.scorecard, chevron: store.people != nil) {
+        let card = Card(title: "The Scorecard", symbol: "figure.golf", tint: Palette.scorecard, chevron: store.people != nil, note: store.notes["people"]) {
             if let problem = store.peopleProblem { Problem(text: problem) }
             else if let p = store.people {
                 HStack(alignment: .top) {
@@ -260,7 +261,7 @@ struct OverviewView: View {
 
     // Download-link clicks on the Cuberoot site
     @ViewBuilder private var clicksCard: some View {
-        let card = Card(title: "Download clicks", symbol: "arrow.down.circle.fill", tint: Palette.clicks, chevron: store.downloads != nil) {
+        let card = Card(title: "Download clicks", symbol: "arrow.down.circle.fill", tint: Palette.clicks, chevron: store.downloads != nil, note: store.notes["downloads"]) {
             if let problem = store.downloadsProblem { Problem(text: problem) }
             else if let d = store.downloads {
                 HStack(alignment: .top) {
@@ -276,7 +277,7 @@ struct OverviewView: View {
 
     // The Marker
     @ViewBuilder private var markerCard: some View {
-        let card = Card(title: "The Marker", symbol: "flag.fill", tint: Palette.marker, chevron: store.marker != nil) {
+        let card = Card(title: "The Marker", symbol: "flag.fill", tint: Palette.marker, chevron: store.marker != nil, note: store.notes["marker"]) {
             if let problem = store.markerProblem { Problem(text: problem) }
             else if let m = store.marker {
                 HStack(alignment: .top) {
@@ -287,6 +288,28 @@ struct OverviewView: View {
             } else { Waiting() }
         }
         if store.marker != nil { NavigationLink { MarkerView() } label: { card }.buttonStyle(.plain).accessibilityIdentifier("open-marker") }
+        else { card }
+    }
+
+    // Scheduled jobs on cron-job.org (1.1.5): how many are on, how many fail; failing ones by name
+    @ViewBuilder private var cronCard: some View {
+        let card = Card(title: "Scheduled jobs", symbol: "clock.fill", tint: Palette.cloud, chevron: store.cronJobs != nil, note: store.notes["cronjobs"]) {
+            if let problem = store.cronJobsProblem { Problem(text: problem) }
+            else if let c = store.cronJobs {
+                HStack(alignment: .top) {
+                    Tile(value: String(c.on), label: "Jobs switched on")
+                    Tile(value: String(c.failing), label: "Failing now", tint: c.failing > 0 ? Palette.warn : .primary)
+                }
+                ForEach(c.jobs.filter { $0.on && $0.ok == false }) { j in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(j.title).font(.body.weight(.semibold))
+                        Text(CronLine.result(j)).font(.subheadline)
+                    }
+                    .foregroundStyle(Palette.warn)
+                }
+            } else { Waiting() }
+        }
+        if store.cronJobs != nil { NavigationLink { CronJobsView() } label: { card }.buttonStyle(.plain).accessibilityIdentifier("open-cronjobs") }
         else { card }
     }
 

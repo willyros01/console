@@ -35,6 +35,7 @@ struct Card<Content: View>: View {
     let symbol: String
     let tint: Color
     var chevron = false
+    var note: String? = nil          // the helper's own line for this card (1.1.5)
     @ViewBuilder let content: Content
 
     var body: some View {
@@ -46,6 +47,11 @@ struct Card<Content: View>: View {
                 if chevron { Image(systemName: "chevron.right").font(.body.weight(.semibold)).foregroundStyle(.tertiary) }
             }
             content
+            if let note {
+                Text(note).font(.subheadline).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("note-\(title)")
+            }
         }
         .padding(18)
         .frame(maxWidth: .infinity, alignment: .leading)
