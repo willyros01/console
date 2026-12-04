@@ -128,15 +128,17 @@ struct OverviewView: View {
                     }
                     if width == .regular {
                         // iPad / wide window: two cards side by side
-                        // Two columns that fill independently: no gap under a short card (1.1.6).
-                        // Grouped (Willy, 4 Dec 2026): left the services the apps run on;
-                        // right the golf apps together, then downloads.
-                        HStack(alignment: .top, spacing: 18) {
-                            VStack(spacing: 18) { cloudCard; cloudflareCard; cronCard }
-                            VStack(spacing: 18) { scorecardCard; markerCard; appStoreCard; clicksCard }
+                        // Willy, 4 Dec 2026: Google and Apple side by side at the top, then the
+                        // services, then his apps in the lower section. Cards in a row are made the
+                        // same height, so no gap is left under a shorter one.
+                        Grid(horizontalSpacing: 18, verticalSpacing: 18) {
+                            GridRow(alignment: .top) { cloudCard; appStoreCard }
+                            GridRow(alignment: .top) { cloudflareCard; cronCard }
+                            GridRow(alignment: .top) { scorecardCard; markerCard }
+                            GridRow(alignment: .top) { clicksCard.gridCellColumns(2) }
                         }
                     } else {
-                        VStack(spacing: 18) { cloudCard; cloudflareCard; cronCard; scorecardCard; markerCard; appStoreCard; clicksCard }
+                        VStack(spacing: 18) { cloudCard; appStoreCard; cloudflareCard; cronCard; scorecardCard; markerCard; clicksCard }
                     }
                     footer
                 }

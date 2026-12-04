@@ -54,7 +54,8 @@ struct Card<Content: View>: View {
             }
         }
         .padding(18)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        // Fill the row's height on the iPad (both cards in a row the same height: no gap)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color(uiColor: .secondarySystemGroupedBackground)))
         .contentShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
