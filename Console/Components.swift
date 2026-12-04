@@ -232,3 +232,62 @@ struct Waiting: View {
         HStack(spacing: 10) { ProgressView(); Text("Loading…").font(.title3).foregroundStyle(.secondary) }
     }
 }
+
+/// A day-by-day table with totals (1.1.3): Day, a column per project or app, Total.
+/// Long names get short column titles, with a key underneath.
+struct DayTableView: View {
+    let table: DayTable
+    let decimals: Int               // 2 for hours, 0 for downloads
+    let totalLabel: String          // "Month", "30 days"
+    var warnAbove: Double? = nil    // a day total above this shows in red
+
+    private func short(_ name: String) -> String {
+        var n = name.components(separatedBy: ":").first ?? name
+        if n.hasPrefix("The ") { n = String(n.dropFirst(4)) }
+        return n.count <= 7 ? n : String(n.prefix(3))
+    }
+    private func num(_ x: Double) -> String { String(format: "%.\(decimals)f", x) }
+
+    /// One cell. Styling goes on the cells, never on a GridRow (that would break the columns).
+    private func cell(_ t: String, bold: Bool = false, dim: Bool = false, red: Bool = false) -> some View {
+        Text(t)
+            .font(bold ? .subheadline.monospacedDigit().weight(.bold) : .subheadline.monospacedDigit())
+            .foregroundStyle(red ? Palette.warn : (dim ? Color.secondary : Color.primary))
+    }
+
+    var body: some View {
+        let names = table.columns.map(short)
+        let many = table.columns.count > 1
+        VStack(alignment: .leading, spacing: 8) {
+            Grid(alignment: .trailing, horizontalSpacing: 10, verticalSpacing: 8) {
+                GridRow {
+                    cell("Day", bold: true, dim: true).gridColumnAlignment(.leading)
+                    ForEach(Array(names.enumerated()), id: \.offset) { _, n in cell(n, bold: true, dim: true) }
+                    if many { cell("Total", bold: true, dim: true) }
+                }
+                Divider()
+                ForEach(table.rows) { r in
+                    let hot = warnAbove.map { r.total > $0 } ?? false
+                    GridRow {
+                        cell(r.label, red: hot).gridColumnAlignment(.leading)
+                        ForEach(Array(r.cells.enumerated()), id: \.offset) { _, v in cell(num(v), red: hot) }
+                        if many { cell(num(r.total), bold: true, red: hot) }
+                    }
+                }
+                Divider()
+                GridRow {
+                    cell(totalLabel, bold: true).gridColumnAlignment(.leading)
+                    ForEach(Array(table.totals.enumerated()), id: \.offset) { _, v in cell(num(v), bold: true) }
+                    if many { cell(num(table.grandTotal), bold: true) }
+                }
+            }
+            let keyed = zip(names, table.columns).filter { $0.0.count < $0.1.count && $0.0 != $0.1.replacingOccurrences(of: "The ", with: "") }
+            if !keyed.isEmpty {
+                Text(keyed.map { "\($0.0) = \($0.1)" }.joined(separator: " · "))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .padding(.vertical, 4)
+        .accessibilityIdentifier("day-table")
+    }
+}

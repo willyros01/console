@@ -181,10 +181,22 @@ struct HoursDay: Identifiable {
 }
 
 extension Show {
+    /// "2026-12-01" -> midnight of Dec 1 on this device's own clock. The graphs place each
+    /// bar on the device's calendar, so the day must start at the device's own midnight
+    /// (1.1.3: UTC midnight was still Nov 30 in Toronto, so every bar sat one day early).
     static func parseDay(_ s: String) -> Date? {
         let p = DateFormatter()
         p.dateFormat = "yyyy-MM-dd"
-        p.timeZone = TimeZone(identifier: "UTC")
+        p.timeZone = .current
+        p.locale = Locale(identifier: "en_US_POSIX")
         return p.date(from: s)
+    }
+
+    /// A day for table rows, from the same date the graphs use: "Dec 1".
+    static func shortDay(_ d: Date) -> String {
+        let f = DateFormatter()
+        f.dateFormat = "MMM d"
+        f.timeZone = .current
+        return f.string(from: d)
     }
 }

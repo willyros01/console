@@ -9,6 +9,7 @@ final class ConsoleUITests: XCTestCase {
     private func launch(_ extra: [String] = [], reset: Bool = true) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = ["-uitest-mock"] + (reset ? ["-uitest-reset"] : []) + extra
+        app.launchEnvironment["TZ"] = "America/Toronto"   // Willy's clock: dates must not shift a day
         app.launch()
         return app
     }
@@ -172,5 +173,34 @@ final class ConsoleUITests: XCTestCase {
         app.buttons["text-size"].tap()
         XCTAssertTrue(app.buttons["text-size"].label.hasSuffix("A+"), "Three taps: back to A+")
         XCTAssertTrue(app.buttons["open-lastseen"].exists, "The cards stay on screen while the size changes")
+    }
+
+    func test7_DayByDayTablesWithTotalsAndTheRightDates() {
+        let app = launch()
+        signIn(app, password: "right-password")
+        let cloud = app.buttons["open-cloud"]
+        XCTAssertTrue(cloud.waitForExistence(timeout: 20), "The Google Cloud card should show")
+        reach(app, cloud); cloud.tap()
+
+        // Google Cloud: Day | FIDUNIO | Sco | Total, with the month row
+        let month = text(app, "Month")
+        reach(app, month)
+        XCTAssertTrue(text(app, "Dec 1").exists, "Dec 1's hours should be on Dec 1")
+        XCTAssertFalse(text(app, "Nov 30").exists, "Nothing should move to Nov 30 (the one-day shift)")
+        XCTAssertTrue(text(app, "Dec 3 (so far)").exists, "Today should say so far")
+        XCTAssertTrue(text(app, "4.50").exists, "FIDUNIO's month total should be 4.50")
+        XCTAssertTrue(text(app, "5.00").exists, "All projects' month total should be 5.00")
+        XCTAssertTrue(text(app, "Sco = The Scorecard").exists, "A shortened column title should be explained")
+        back(app)
+
+        // App Store: Day | Fairpot | Marker | Total, with the 30-day row
+        top(app)
+        let store = app.buttons["open-appstore"]
+        reach(app, store); store.tap()
+        let days30 = app.staticTexts.matching(NSPredicate(format: "label == '30 days'")).firstMatch
+        reach(app, days30)
+        XCTAssertTrue(text(app, "Marker").exists, "Each app with downloads should have a column")
+        XCTAssertTrue(text(app, "35").exists, "Fairpot's 30-day total should be 35")
+        XCTAssertTrue(text(app, "37").exists, "All apps' 30-day total should be 37")
     }
 }

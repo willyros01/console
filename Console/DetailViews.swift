@@ -18,6 +18,13 @@ struct CloudView: View {
                 let hs = store.hoursSeries
                 if !hs.points.isEmpty { StackedDayBars(points: hs.points, order: hs.order, unit: "Paid hours") }
             } header: { Text("Paid hours each day").font(.title3.bold()) }
+            if let t = store.hoursTable {
+                Section {
+                    DayTableView(table: t, decimals: 2, totalLabel: "Month", warnAbove: 1.0)
+                } header: { Text("Day by day").font(.headline) } footer: {
+                    Text("Red: a day over 1 paid hour.").font(.footnote)
+                }
+            }
             Section {
                 ForEach(store.cloud) { p in
                     if let u = p.usage {
@@ -110,6 +117,11 @@ struct AppStoreView: View {
                     let ds = store.downloadSeries
                     if !ds.points.isEmpty { StackedDayBars(points: ds.points, order: ds.order, unit: "Downloads") }
                 } header: { Text("All apps, downloads each day").font(.title3.bold()) }
+                if let dt = store.downloadsTable {
+                    Section {
+                        DayTableView(table: dt, decimals: 0, totalLabel: "30 days")
+                    } header: { Text("Day by day (days with downloads)").font(.headline) }
+                }
                 Section {
                     ForEach(a.apps ?? []) { app in
                         NavigationLink { AppDetailView(app: app) } label: {

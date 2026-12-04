@@ -142,3 +142,58 @@ extension Store {
         return (points, order)
     }
 }
+
+// MARK: - Daily tables (1.1.3)
+
+/// A table: column names, one row per day (newest first), and a total row.
+struct DayTable {
+    struct Row: Identifiable { let day: String; let label: String; let cells: [Double]; let total: Double; var id: String { day } }
+    let columns: [String]
+    let rows: [Row]
+    let totals: [Double]
+    let grandTotal: Double
+}
+
+extension Store {
+    /// Paid hours per day this month: a column per project with paid time (the rest in "Others").
+    var hoursTable: DayTable? {
+        let usages = cloud.compactMap { p -> (String, CloudUsage)? in p.usage.map { (p.project.name, $0) } }
+        guard !usages.isEmpty else { return nil }
+        let used = usages.filter { $0.1.month.hours >= 0.005 }.sorted { $0.1.month.hours > $1.1.month.hours }
+        let rest = usages.filter { $0.1.month.hours < 0.005 }
+        var columns = used.map { $0.0 }
+        if !rest.isEmpty { columns.append("Others") }
+        var byDay: [String: [Double]] = [:]
+        var soFar: Set<String> = []
+        for pair in usages {
+            let (name, u) = pair
+            let col = columns.firstIndex(of: name) ?? (columns.count - 1)
+            for d in u.perDay {
+                var cells = byDay[d.day] ?? Array(repeating: 0, count: columns.count)
+                cells[col] += d.hours
+                byDay[d.day] = cells
+                if d.soFar == true { soFar.insert(d.day) }
+            }
+        }
+        let rows = byDay.keys.sorted(by: >).map { day -> DayTable.Row in
+            let cells = byDay[day] ?? []
+            let label = Show.shortDay(Show.parseDay(day) ?? .distantPast) + (soFar.contains(day) ? " (so far)" : "")
+            return DayTable.Row(day: day, label: label, cells: cells, total: cells.reduce(0, +))
+        }
+        let totals = columns.indices.map { c in rows.reduce(0) { $0 + $1.cells[c] } }
+        return DayTable(columns: columns, rows: rows, totals: totals, grandTotal: totals.reduce(0, +))
+    }
+
+    /// App Store downloads per day, last 30 Apple days: only days with downloads, a column per app with downloads.
+    var downloadsTable: DayTable? {
+        let apps = (appStore?.apps ?? []).filter { $0.days30 > 0 }.sorted { $0.days30 > $1.days30 }
+        guard !apps.isEmpty else { return nil }
+        let days = (appStore?.daily ?? []).filter { $0.downloads > 0 }.map(\.day).sorted(by: >)
+        let rows = days.map { day -> DayTable.Row in
+            let cells = apps.map { a in Double(a.daily.first { $0.day == day }?.downloads ?? 0) }
+            return DayTable.Row(day: day, label: Show.shortDay(Show.parseDay(day) ?? .distantPast), cells: cells, total: cells.reduce(0, +))
+        }
+        let totals = apps.map { Double($0.days30) }
+        return DayTable(columns: apps.map(\.name), rows: rows, totals: totals, grandTotal: totals.reduce(0, +))
+    }
+}
