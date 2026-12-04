@@ -33,6 +33,7 @@ final class MockServer: URLProtocol {
             case "/console/people": body = Self.people
             case "/console/downloads": body = Self.downloads
             case "/console/marker": body = Self.marker
+            case "/console/appstore": body = Self.appStore
             case "/console/projects": body = #"{"projects":[{"id":"fidunio-fef13","name":"FIDUNIO"},{"id":"scorecard-f41b8","name":"The Scorecard"}]}"#
             case "/console/cloud":
                 let project = Self.bodyOf(request)["project"] as? String ?? ""
@@ -83,6 +84,23 @@ final class MockServer: URLProtocol {
      "yesterday":{"day":"2026-12-02","setups":7,"signedIn":6,"guests":1,"cardsPosted":3,"courses":[]},
      "lifetime":{"setups":12,"signedIn":10,"guests":2,"cardsPosted":5},"countedSince":"2026-12-01"}
     """
+
+    /// 30 days ending yesterday; Fairpot 1 a day plus 5 on the last day, The Marker 2 on the last day.
+    static var appStore: String {
+        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; f.timeZone = TimeZone(identifier: "UTC")
+        let days = (0..<30).map { f.string(from: Date().addingTimeInterval(Double($0 - 30) * 86400)) }
+        func series(_ v: (Int) -> Int) -> String { days.enumerated().map { #"{"day":"\#($0.element)","downloads":\#(v($0.offset))}"# }.joined(separator: ",") }
+        let fair = series { $0 == 29 ? 6 : 1 }, marker = series { $0 == 29 ? 2 : 0 }, all = series { $0 == 29 ? 8 : 1 }
+        return """
+        {"ready":true,"latestDay":"\(days[29])","updatedAt":"2026-12-03T13:30:00Z","daysKept":365,
+         "totals":{"latest":8,"days7":14,"days30":37,"year":120},"daily":[\(all)],
+         "apps":[{"id":"111","name":"Fairpot","latest":6,"days7":12,"days30":35,"year":110,"updates30":4,"daily":[\(fair)],
+                  "countries30":[{"code":"CA","downloads":30},{"code":"PH","downloads":5}],
+                  "countriesYear":[{"code":"CA","downloads":80},{"code":"PH","downloads":20},{"code":"US","downloads":10}]},
+                 {"id":"222","name":"The Marker: Golf Scorecard","latest":2,"days7":2,"days30":2,"year":10,"updates30":0,"daily":[\(marker)],
+                  "countries30":[{"code":"CA","downloads":2}],"countriesYear":[{"code":"CA","downloads":10}]}]}
+        """
+    }
 
     static let cloudBusy = """
     {"project":"fidunio-fef13","asOf":"2026-12-03T21:30:00.000Z",

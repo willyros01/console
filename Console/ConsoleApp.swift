@@ -103,91 +103,42 @@ struct SignInView: View {
     }
 }
 
-// MARK: - First screen
+// MARK: - First screen: one card per area, a tap opens its details
 
 struct OverviewView: View {
     @EnvironmentObject var session: Session
     @EnvironmentObject var store: Store
     @State private var askSignOut = false
+    @Environment(\.horizontalSizeClass) private var width
 
     var body: some View {
         NavigationStack {
-            List {
-                let warnings = store.warnings
-                if !warnings.isEmpty {
-                    Section {
-                        ForEach(warnings, id: \.self) { w in
-                            Text(w).font(.title3.bold()).foregroundStyle(.red)
+            ScrollView {
+                VStack(spacing: 18) {
+                    let warnings = store.warnings
+                    if !warnings.isEmpty {
+                        Card(title: "Warnings", symbol: "exclamationmark.triangle.fill", tint: Palette.warn) {
+                            ForEach(warnings, id: \.self) { w in
+                                Text(w).font(.title3.weight(.semibold)).foregroundStyle(Palette.warn)
+                            }
                         }
-                    } header: { Text("Warnings").font(.title3.bold()) }
-                    .accessibilityIdentifier("warnings")
-                }
-
-                Section {
-                    if let problem = store.cloudProblem {
-                        Problem(text: problem)
-                    } else if store.cloud.isEmpty {
-                        Waiting()
+                        .accessibilityIdentifier("warnings")
+                    }
+                    if width == .regular {
+                        // iPad / wide window: two cards side by side
+                        Grid(horizontalSpacing: 18, verticalSpacing: 18) {
+                            GridRow(alignment: .top) { cloudCard; appStoreCard }
+                            GridRow(alignment: .top) { scorecardCard; clicksCard }
+                            GridRow(alignment: .top) { markerCard; Color.clear.gridCellUnsizedAxes([.horizontal, .vertical]) }
+                        }
                     } else {
-                        NavigationLink { CloudView() } label: {
-                            Row(label: "Paid hours this month",
-                                value: String(format: "%.2f of about %.0f", store.monthHours, Store.freeHoursMonth))
-                        }
-                        .accessibilityIdentifier("open-cloud")
-                        Row(label: "Today so far", value: Show.hours(store.todayHours))
-                        Row(label: "Yesterday", value: Show.hours(store.yesterdayHours))
+                        VStack(spacing: 18) { cloudCard; appStoreCard; scorecardCard; clicksCard; markerCard }
                     }
-                } header: { Text("Google Cloud").font(.title3.bold()) }
-
-                Section {
-                    if let problem = store.peopleProblem {
-                        Problem(text: problem)
-                    } else if let p = store.people {
-                        Row(label: "Public group members", value: String(p.publicMembers))
-                            .accessibilityIdentifier("public-members")
-                        NavigationLink { LastSeenView() } label: {
-                            Row(label: "Last seen", value: "\(p.seenToday) today")
-                        }
-                        .accessibilityIdentifier("open-lastseen")
-                    } else { Waiting() }
-                } header: { Text("The Scorecard").font(.title3.bold()) }
-
-                Section {
-                    if let problem = store.downloadsProblem {
-                        Problem(text: problem)
-                    } else if let d = store.downloads {
-                        NavigationLink { DownloadsView() } label: {
-                            Row(label: "Clicks today", value: String(d.totals.today))
-                        }
-                        .accessibilityIdentifier("open-downloads")
-                        Row(label: "Yesterday", value: String(d.totals.yesterday))
-                    } else { Waiting() }
-                } header: { Text("Downloads").font(.title3.bold()) }
-
-                Section {
-                    if let problem = store.markerProblem {
-                        Problem(text: problem)
-                    } else if let m = store.marker {
-                        NavigationLink { MarkerView() } label: {
-                            Row(label: "Rounds today", value: String(m.today.setups))
-                        }
-                        .accessibilityIdentifier("open-marker")
-                        Row(label: "Yesterday", value: String(m.yesterday.setups))
-                    } else { Waiting() }
-                } header: { Text("The Marker").font(.title3.bold()) }
-
-                Section {
-                    if store.loading {
-                        Text("Updating…").font(.title3).foregroundStyle(.secondary)
-                    } else if let at = store.updatedAt {
-                        Text("Updated \(Show.clock(at)). Pull down to update.").font(.title3).foregroundStyle(.secondary)
-                    }
-                    Button("Sign out") { askSignOut = true }
-                        .font(.title3)
-                        .accessibilityIdentifier("signout")
-                    Text("Version \(Config.version)").font(.body).foregroundStyle(.secondary)
+                    footer
                 }
+                .padding(18)
             }
+            .background(Color(uiColor: .systemGroupedBackground))
             .navigationTitle("Console")
             .refreshable { await store.refresh(session) }
             .alert("Sign out of Console?", isPresented: $askSignOut) {
@@ -197,31 +148,115 @@ struct OverviewView: View {
             .task { if store.updatedAt == nil { await store.refresh(session) } }
         }
     }
-}
 
-// MARK: - Pieces
-
-struct Row: View {
-    let label: String
-    let value: String
-    var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(label).font(.title3)
-            Spacer(minLength: 12)
-            Text(value).font(.title3.bold()).multilineTextAlignment(.trailing)
+    // Google Cloud
+    @ViewBuilder private var cloudCard: some View {
+        let card = Card(title: "Google Cloud", symbol: "cloud.fill", tint: Palette.cloud, chevron: !store.cloud.isEmpty) {
+            if let problem = store.cloudProblem { Problem(text: problem) }
+            else if store.cloud.isEmpty { Waiting() }
+            else {
+                HStack(alignment: .top) {
+                    Tile(value: String(format: "%.2f h", store.monthHours), label: "Paid this month",
+                         tint: store.monthHours >= 0.8 * Store.freeHoursMonth ? Palette.warn : .primary)
+                    Tile(value: Show.hours(store.todayHours), label: "Today so far")
+                }
+                UsageBar(used: store.monthHours, limit: Store.freeHoursMonth, tint: Palette.cloud)
+                Text(String(format: "%.0f%% of about %.0f free hours a month", 100 * store.monthHours / Store.freeHoursMonth, Store.freeHoursMonth))
+                    .font(.body).foregroundStyle(.secondary)
+                    .accessibilityIdentifier("cloud-share")
+                if store.hoursPerDay.count > 1 {
+                    DayBars(points: store.hoursPerDay.map { DayBars.Point(date: $0.date, value: $0.hours) }, tint: Palette.cloud, unit: "Paid hours", height: 130)
+                }
+            }
         }
-        .padding(.vertical, 4)
-        .accessibilityElement(children: .combine)
+        if store.cloud.isEmpty { card } else {
+            NavigationLink { CloudView() } label: { card }.buttonStyle(.plain).accessibilityIdentifier("open-cloud")
+        }
     }
-}
 
-struct Problem: View {
-    let text: String
-    var body: some View { Text(text).font(.title3).foregroundStyle(.red) }
-}
+    // App Store
+    @ViewBuilder private var appStoreCard: some View {
+        let ready = store.appStore?.ready == true
+        let card = Card(title: "App Store", symbol: "apple.logo", tint: Palette.store, chevron: ready) {
+            if let problem = store.appStoreProblem { Problem(text: problem) }
+            else if let a = store.appStore {
+                if let t = a.totals, ready {
+                    HStack(alignment: .top) {
+                        Tile(value: Show.number(t.latest), label: "Downloads \(Show.day(a.latestDay ?? ""))")
+                        Tile(value: Show.number(t.days30), label: "Last 30 days")
+                    }
+                    DayBars(points: (a.daily ?? []).map { DayBars.Point(date: $0.date, value: Double($0.downloads)) }, tint: Palette.store, unit: "Downloads", height: 130)
+                } else {
+                    Text("Apple's figures are not in yet. They are read twice a day.").font(.title3).foregroundStyle(.secondary)
+                }
+            } else { Waiting() }
+        }
+        if ready { NavigationLink { AppStoreView() } label: { card }.buttonStyle(.plain).accessibilityIdentifier("open-appstore") }
+        else { card }
+    }
 
-struct Waiting: View {
-    var body: some View {
-        HStack { ProgressView(); Text("Loading…").font(.title3).foregroundStyle(.secondary) }
+    // The Scorecard
+    @ViewBuilder private var scorecardCard: some View {
+        let card = Card(title: "The Scorecard", symbol: "figure.golf", tint: Palette.scorecard, chevron: store.people != nil) {
+            if let problem = store.peopleProblem { Problem(text: problem) }
+            else if let p = store.people {
+                HStack(alignment: .top) {
+                    Tile(value: String(p.publicMembers), label: "Public group members").accessibilityIdentifier("public-members")
+                    Tile(value: String(p.seenToday), label: "Seen today")
+                }
+                Text("Tap for the last-seen list").font(.body).foregroundStyle(.secondary)
+            } else { Waiting() }
+        }
+        if store.people != nil { NavigationLink { LastSeenView() } label: { card }.buttonStyle(.plain).accessibilityIdentifier("open-lastseen") }
+        else { card }
+    }
+
+    // Download-link clicks on the Cuberoot site
+    @ViewBuilder private var clicksCard: some View {
+        let card = Card(title: "Download clicks", symbol: "arrow.down.circle.fill", tint: Palette.clicks, chevron: store.downloads != nil) {
+            if let problem = store.downloadsProblem { Problem(text: problem) }
+            else if let d = store.downloads {
+                HStack(alignment: .top) {
+                    Tile(value: String(d.totals.today), label: "Today")
+                    Tile(value: String(d.totals.yesterday), label: "Yesterday")
+                }
+                Text("On the Cuberoot site").font(.body).foregroundStyle(.secondary)
+            } else { Waiting() }
+        }
+        if store.downloads != nil { NavigationLink { DownloadsView() } label: { card }.buttonStyle(.plain).accessibilityIdentifier("open-downloads") }
+        else { card }
+    }
+
+    // The Marker
+    @ViewBuilder private var markerCard: some View {
+        let card = Card(title: "The Marker", symbol: "flag.fill", tint: Palette.marker, chevron: store.marker != nil) {
+            if let problem = store.markerProblem { Problem(text: problem) }
+            else if let m = store.marker {
+                HStack(alignment: .top) {
+                    Tile(value: String(m.today.setups), label: "Rounds today")
+                    Tile(value: String(m.yesterday.setups), label: "Yesterday")
+                }
+                Text("\(m.today.cardsPosted) cards posted today").font(.body).foregroundStyle(.secondary)
+            } else { Waiting() }
+        }
+        if store.marker != nil { NavigationLink { MarkerView() } label: { card }.buttonStyle(.plain).accessibilityIdentifier("open-marker") }
+        else { card }
+    }
+
+    private var footer: some View {
+        VStack(spacing: 12) {
+            if store.loading {
+                Label("Updating…", systemImage: "arrow.triangle.2.circlepath").font(.title3).foregroundStyle(.secondary)
+            } else if let at = store.updatedAt {
+                Text("Updated \(Show.clock(at)) · pull down to update").font(.title3).foregroundStyle(.secondary)
+            }
+            Button(role: .destructive) { askSignOut = true } label: {
+                Text("Sign out").font(.title3.weight(.semibold)).frame(maxWidth: .infinity).padding(.vertical, 10)
+            }
+            .buttonStyle(.bordered)
+            .accessibilityIdentifier("signout")
+            Text("Version \(Config.version)").font(.body).foregroundStyle(.secondary)
+        }
+        .padding(.top, 6)
     }
 }

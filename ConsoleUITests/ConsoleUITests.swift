@@ -35,45 +35,69 @@ final class ConsoleUITests: XCTestCase {
         XCTAssertTrue(app.buttons["signin"].exists, "It should stay on the sign-in screen")
     }
 
+    /// Scrolls the first screen until the element can be tapped (iPhone: one card under the other).
+    private func reach(_ app: XCUIApplication, _ el: XCUIElement) {
+        var tries = 0
+        while !(el.exists && el.isHittable) && tries < 8 { app.swipeUp(); tries += 1 }
+        XCTAssertTrue(el.isHittable, "\(el) should be on screen")
+    }
+
+    private func back(_ app: XCUIApplication) { app.navigationBars.buttons.element(boundBy: 0).tap() }
+
+    private func top(_ app: XCUIApplication) { for _ in 0..<4 { app.swipeDown() } }
+
     func test2_OwnerSeesEverySectionAndEachDetailScreen() {
         let app = launch()
         signIn(app, password: "right-password")
 
-        // First screen: every section filled in
-        XCTAssertTrue(text(app, "Public group members").waitForExistence(timeout: 15), "The Scorecard section should show")
-        let members = app.descendants(matching: .any)["public-members"]
-        XCTAssertTrue(members.exists && members.label.contains("3"), "The Public group should show 3 members")
-        XCTAssertTrue(text(app, "Paid hours this month").waitForExistence(timeout: 10), "Google Cloud section should show")
-        XCTAssertTrue(text(app, "5.00 of about 50").exists, "All projects' paid hours should add up to 5.00")
+        // First screen: a card per area, each with its figures
+        let scorecard = app.buttons["open-lastseen"]
+        XCTAssertTrue(scorecard.waitForExistence(timeout: 20), "The Scorecard card should show")
+        XCTAssertTrue(scorecard.label.contains("Public group members") && scorecard.label.contains("3"), "The Public group should show 3 members")
+        let cloud = app.buttons["open-cloud"]
+        XCTAssertTrue(cloud.waitForExistence(timeout: 10), "The Google Cloud card should show")
+        XCTAssertTrue(cloud.label.contains("5.00 h"), "All projects' paid hours should add up to 5.00")
         XCTAssertTrue(text(app, "FIDUNIO: Functions used 2.00 paid hours").exists, "The warning should show with its project name")
 
         // Google Cloud -> FIDUNIO
-        app.buttons["open-cloud"].tap()
+        reach(app, cloud); cloud.tap()
         XCTAssertTrue(app.buttons["project-fidunio-fef13"].waitForExistence(timeout: 10), "Each project should be listed")
         app.buttons["project-fidunio-fef13"].tap()
         XCTAssertTrue(text(app, "helpalertsweepv1").waitForExistence(timeout: 10), "The project's functions should show")
         XCTAssertTrue(text(app, "45,000").exists, "Today's database reads should show")
-        app.navigationBars.buttons.element(boundBy: 0).tap()
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        back(app); back(app)
+
+        // App Store -> all apps -> Fairpot -> countries
+        let store = app.buttons["open-appstore"]
+        XCTAssertTrue(store.waitForExistence(timeout: 10), "The App Store card should show")
+        XCTAssertTrue(store.label.contains("37"), "The App Store card should show 37 downloads in 30 days")
+        reach(app, store); store.tap()
+        XCTAssertTrue(app.buttons["app-111"].waitForExistence(timeout: 10), "Each app should be listed")
+        app.buttons["app-111"].tap()
+        XCTAssertTrue(text(app, "Canada").waitForExistence(timeout: 10), "Downloads by country should show")
+        XCTAssertFalse(text(app, "United States").exists, "The US had no downloads in the last 30 days")
+        app.segmentedControls["country-period"].buttons["12 months"].tap()
+        XCTAssertTrue(text(app, "United States").waitForExistence(timeout: 5), "12 months should add the United States")
+        back(app); back(app)
 
         // Last seen
-        XCTAssertTrue(app.buttons["open-lastseen"].waitForExistence(timeout: 10))
-        app.buttons["open-lastseen"].tap()
+        top(app)
+        reach(app, scorecard); scorecard.tap()
         XCTAssertTrue(text(app, "Test Golfer One").waitForExistence(timeout: 10), "The last-seen list should show golfer names")
         XCTAssertTrue(text(app, "Not seen yet").exists, "A golfer never seen should say Not seen yet")
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        back(app)
 
-        // Downloads
-        app.buttons["open-downloads"].tap()
-        XCTAssertTrue(text(app, "The Marker").waitForExistence(timeout: 10), "Each app's clicks should show")
-        XCTAssertTrue(text(app, "1,240").exists, "All-time clicks should show")
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        // Download clicks
+        let clicks = app.buttons["open-downloads"]
+        reach(app, clicks); clicks.tap()
+        XCTAssertTrue(text(app, "1,240").waitForExistence(timeout: 10), "All-time clicks should show")
+        back(app)
 
         // The Marker
-        app.swipeUp()
-        app.buttons["open-marker"].tap()
+        let marker = app.buttons["open-marker"]
+        reach(app, marker); marker.tap()
         XCTAssertTrue(text(app, "Test Golf Club").waitForExistence(timeout: 10), "Today's golf course should show")
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        back(app)
     }
 
     func test3_SignInIsKeptAndSignOutAsksFirst() {
@@ -87,7 +111,7 @@ final class ConsoleUITests: XCTestCase {
         XCTAssertTrue(text(app, "Public group members").waitForExistence(timeout: 15), "The sign-in should be kept")
 
         // Sign out asks first; Cancel keeps you in
-        app.swipeUp(); app.swipeUp()
+        reach(app, app.buttons["signout"])
         app.buttons["signout"].tap()
         let ask = app.alerts["Sign out of Console?"]
         XCTAssertTrue(ask.waitForExistence(timeout: 5), "Sign out should ask first")

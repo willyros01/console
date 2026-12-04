@@ -127,3 +127,64 @@ enum Show {
         return f.string(from: d)
     }
 }
+
+// MARK: - App Store downloads (helper /console/appstore)
+
+struct AppStoreFigures: Decodable {
+    let ready: Bool
+    let latestDay: String?
+    let updatedAt: String?
+    let daysKept: Int?
+    let totals: Totals?
+    let daily: [DayCount]?
+    let apps: [AppFigures]?
+    struct Totals: Decodable { let latest: Int; let days7: Int; let days30: Int; let year: Int }
+}
+
+struct DayCount: Decodable, Identifiable {
+    let day: String
+    let downloads: Int
+    var id: String { day }
+    var date: Date { Show.parseDay(day) ?? Date.distantPast }
+}
+
+struct CountryCount: Decodable, Identifiable {
+    let code: String
+    let downloads: Int
+    var id: String { code }
+    var name: String { Locale.current.localizedString(forRegionCode: code) ?? code }
+    var flag: String {
+        guard code.count == 2 else { return "🌐" }
+        return code.uppercased().unicodeScalars.compactMap { UnicodeScalar(127397 + $0.value) }.map { String($0) }.joined()
+    }
+}
+
+struct AppFigures: Decodable, Identifiable {
+    let id: String
+    let name: String
+    let latest: Int
+    let days7: Int
+    let days30: Int
+    let year: Int
+    let updates30: Int
+    let daily: [DayCount]
+    let countries30: [CountryCount]
+    let countriesYear: [CountryCount]
+}
+
+/// Paid hours of all projects together, one day.
+struct HoursDay: Identifiable {
+    let day: String
+    let hours: Double
+    var id: String { day }
+    var date: Date { Show.parseDay(day) ?? Date.distantPast }
+}
+
+extension Show {
+    static func parseDay(_ s: String) -> Date? {
+        let p = DateFormatter()
+        p.dateFormat = "yyyy-MM-dd"
+        p.timeZone = TimeZone(identifier: "UTC")
+        return p.date(from: s)
+    }
+}

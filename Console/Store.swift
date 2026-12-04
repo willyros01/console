@@ -10,6 +10,8 @@ final class Store: ObservableObject {
     @Published var downloadsProblem: String?
     @Published var marker: MarkerUsage?
     @Published var markerProblem: String?
+    @Published var appStore: AppStoreFigures?
+    @Published var appStoreProblem: String?
     @Published var cloud: [ProjectUsage] = []
     @Published var cloudProblem: String?
     @Published var loading = false
@@ -25,13 +27,14 @@ final class Store: ObservableObject {
         async let d: Void = loadDownloads(session)
         async let m: Void = loadMarker(session)
         async let c: Void = loadCloud(session)
-        _ = await (p, d, m, c)
+        async let a: Void = loadAppStore(session)
+        _ = await (p, d, m, c, a)
         if session.signedIn { updatedAt = Date() }
     }
 
     func clear() {
-        people = nil; downloads = nil; marker = nil; cloud = []
-        peopleProblem = nil; downloadsProblem = nil; markerProblem = nil; cloudProblem = nil
+        people = nil; downloads = nil; marker = nil; cloud = []; appStore = nil
+        peopleProblem = nil; downloadsProblem = nil; markerProblem = nil; cloudProblem = nil; appStoreProblem = nil
         updatedAt = nil
     }
 
@@ -50,6 +53,11 @@ final class Store: ObservableObject {
     private func loadMarker(_ s: Session) async {
         do { marker = try await s.fetch("/console/marker", as: MarkerUsage.self); markerProblem = nil }
         catch { markerProblem = text(error) }
+    }
+
+    private func loadAppStore(_ s: Session) async {
+        do { appStore = try await s.fetch("/console/appstore", as: AppStoreFigures.self); appStoreProblem = nil }
+        catch { appStoreProblem = text(error) }
     }
 
     private func loadCloud(_ s: Session) async {
@@ -81,6 +89,13 @@ final class Store: ObservableObject {
     var monthHours: Double { cloud.compactMap { $0.usage?.month.hours }.reduce(0, +) }
     var todayHours: Double { cloud.compactMap { $0.usage?.today.hours }.reduce(0, +) }
     var yesterdayHours: Double { cloud.compactMap { $0.usage?.yesterday.hours }.reduce(0, +) }
+
+    /// Paid hours per day this month, all projects together (for the chart).
+    var hoursPerDay: [HoursDay] {
+        var by: [String: Double] = [:]
+        for p in cloud { for d in p.usage?.perDay ?? [] { by[d.day, default: 0] += d.hours } }
+        return by.keys.sorted().map { HoursDay(day: $0, hours: by[$0] ?? 0) }
+    }
 
     /// Every warning, each with its project's name; plus the shared free allowance.
     var warnings: [String] {

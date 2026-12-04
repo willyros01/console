@@ -1,3 +1,4 @@
-# Devices allowed to install the Ad Hoc build (name, then device ID).
+# Devices allowed to install the Ad Hoc build: name, device ID, platform (IOS if left out; MAC_OS for a Mac with an Apple chip).
 iPhone	00008160-000A09442180000A
 iPad	00008103-001E714C11D1001E
+Mac	00008112-000858EC2E8B401E	MAC_OS
