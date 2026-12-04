@@ -128,11 +128,10 @@ struct OverviewView: View {
                     }
                     if width == .regular {
                         // iPad / wide window: two cards side by side
-                        Grid(horizontalSpacing: 18, verticalSpacing: 18) {
-                            GridRow(alignment: .top) { cloudCard; cloudflareCard }
-                            GridRow(alignment: .top) { appStoreCard; scorecardCard }
-                            GridRow(alignment: .top) { clicksCard; markerCard }
-                            GridRow(alignment: .top) { cronCard; Color.clear.gridCellUnsizedAxes([.horizontal, .vertical]) }
+                        // Two columns that fill independently: no gap under a short card (1.1.6)
+                        HStack(alignment: .top, spacing: 18) {
+                            VStack(spacing: 18) { cloudCard; scorecardCard; clicksCard; cronCard }
+                            VStack(spacing: 18) { cloudflareCard; appStoreCard; markerCard }
                         }
                     } else {
                         VStack(spacing: 18) { cloudCard; cloudflareCard; appStoreCard; scorecardCard; clicksCard; markerCard; cronCard }
