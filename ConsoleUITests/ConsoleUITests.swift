@@ -62,7 +62,18 @@ final class ConsoleUITests: XCTestCase {
     private func reach(_ app: XCUIApplication, _ el: XCUIElement) {
         var tries = 0
         while !(el.exists && el.isHittable) && tries < 8 { app.swipeUp(); tries += 1 }
+        if tries > 0 { sleep(1) }   // let the scrolling stop: a tap on a moving list only stops it
         XCTAssertTrue(el.isHittable, "\(el) should be on screen")
+    }
+
+    /// Opens a card's screen the way Willy does: scroll to it, tap it, and check the screen
+    /// really opened (its title at the top). If the first tap only stopped the scrolling,
+    /// tap once more, as a person would (4 Dec 2026).
+    private func open(_ app: XCUIApplication, _ el: XCUIElement, _ title: String) {
+        reach(app, el); el.tap()
+        let bar = app.navigationBars[title]
+        if !bar.waitForExistence(timeout: 5), el.exists, el.isHittable { el.tap() }
+        XCTAssertTrue(bar.waitForExistence(timeout: 10), "The \(title) screen should open")
     }
 
     private func back(_ app: XCUIApplication) { app.navigationBars.buttons.element(boundBy: 0).tap() }
@@ -83,7 +94,7 @@ final class ConsoleUITests: XCTestCase {
         XCTAssertTrue(text(app, "FIDUNIO: Functions used 2.00 paid hours").exists, "The warning should show with its project name")
 
         // Google Cloud -> FIDUNIO
-        reach(app, cloud); cloud.tap()
+        open(app, cloud, "Google Cloud")
         // The graph and the day-by-day table sit above the project list: on a smaller iPhone
         // the list starts below the screen, so scroll down to it (4 Dec 2026, iOS 26 simulator)
         sleep(1); reach(app, app.buttons["project-fidunio-fef13"])
@@ -97,7 +108,7 @@ final class ConsoleUITests: XCTestCase {
         let store = app.buttons["open-appstore"]
         XCTAssertTrue(store.waitForExistence(timeout: 10), "The App Store card should show")
         XCTAssertTrue(store.label.contains("37"), "The App Store card should show 37 downloads in 30 days")
-        reach(app, store); store.tap()
+        open(app, store, "App Store")
         // 1.1.3: the day-by-day table now sits above the app list, so scroll down to it
         sleep(1); reach(app, app.buttons["app-111"])
         XCTAssertTrue(app.buttons["app-111"].exists, "Each app should be listed")
@@ -110,20 +121,20 @@ final class ConsoleUITests: XCTestCase {
 
         // Last seen
         top(app)
-        reach(app, scorecard); scorecard.tap()
+        open(app, scorecard, "The Scorecard")
         XCTAssertTrue(text(app, "Test Golfer One").waitForExistence(timeout: 10), "The last-seen list should show golfer names")
         XCTAssertTrue(text(app, "Not seen yet").exists, "A golfer never seen should say Not seen yet")
         back(app)
 
         // Download clicks
         let clicks = app.buttons["open-downloads"]
-        reach(app, clicks); clicks.tap()
+        open(app, clicks, "Download clicks")
         XCTAssertTrue(text(app, "1,240").waitForExistence(timeout: 10), "All-time clicks should show")
         back(app)
 
         // The Marker
         let marker = app.buttons["open-marker"]
-        reach(app, marker); marker.tap()
+        open(app, marker, "The Marker")
         XCTAssertTrue(text(app, "Test Golf Club").waitForExistence(timeout: 10), "Today's golf course should show")
         back(app)
     }
@@ -198,7 +209,7 @@ final class ConsoleUITests: XCTestCase {
         signIn(app, password: "right-password")
         let cloud = app.buttons["open-cloud"]
         XCTAssertTrue(cloud.waitForExistence(timeout: 20), "The Google Cloud card should show")
-        reach(app, cloud); cloud.tap()
+        open(app, cloud, "Google Cloud")
 
         // Google Cloud: Day | FIDUNIO | Sco | Total, with the month row
         let month = text(app, "Month")
@@ -216,7 +227,7 @@ final class ConsoleUITests: XCTestCase {
         // App Store: Day | Fairpot | Marker | Total, with the 30-day row
         top(app)
         let store = app.buttons["open-appstore"]
-        reach(app, store); store.tap()
+        open(app, store, "App Store")
         let days30 = app.staticTexts.matching(NSPredicate(format: "label == '30 days'")).firstMatch
         reach(app, days30)
         XCTAssertTrue(text(app, "Marker").exists, "Each app with downloads should have a column")
@@ -231,7 +242,7 @@ final class ConsoleUITests: XCTestCase {
         XCTAssertTrue(cf.waitForExistence(timeout: 20), "The Cloudflare card should show")
         XCTAssertTrue(text(app, "Requests today").exists, "The card should show today's requests")
         XCTAssertTrue(text(app, "Scorecard scans today").exists, "The card should show today's scans")
-        reach(app, cf); cf.tap()
+        open(app, cf, "Cloudflare")
 
         XCTAssertTrue(text(app, "The Marker").waitForExistence(timeout: 10), "The Marker helper should be listed")
         XCTAssertTrue(text(app, "Wire").exists, "The Wire helper should be listed")
@@ -252,7 +263,7 @@ final class ConsoleUITests: XCTestCase {
         XCTAssertTrue(text(app, "Failing now").exists, "The card should count the failing jobs")
         XCTAssertTrue(text(app, "Scorecard nightly backup").exists, "A failing job should be named on the card")
         XCTAssertTrue(text(app, "Read from cron-job.org at 11:05 am").exists, "The helper's note should show under the card")
-        jobs.tap()
+        open(app, jobs, "Scheduled jobs")
 
         XCTAssertTrue(text(app, "Wire news").waitForExistence(timeout: 10), "Every job should be listed")
         XCTAssertTrue(text(app, "Failed: took too long").exists, "A failure should be said in plain words")
