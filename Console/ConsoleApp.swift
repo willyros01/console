@@ -128,13 +128,15 @@ struct OverviewView: View {
                     }
                     if width == .regular {
                         // iPad / wide window: two cards side by side
-                        // Two columns that fill independently: no gap under a short card (1.1.6)
+                        // Two columns that fill independently: no gap under a short card (1.1.6).
+                        // Grouped (Willy, 4 Dec 2026): left the services the apps run on;
+                        // right the golf apps together, then downloads.
                         HStack(alignment: .top, spacing: 18) {
-                            VStack(spacing: 18) { cloudCard; scorecardCard; clicksCard; cronCard }
-                            VStack(spacing: 18) { cloudflareCard; appStoreCard; markerCard }
+                            VStack(spacing: 18) { cloudCard; cloudflareCard; cronCard }
+                            VStack(spacing: 18) { scorecardCard; markerCard; appStoreCard; clicksCard }
                         }
                     } else {
-                        VStack(spacing: 18) { cloudCard; cloudflareCard; appStoreCard; scorecardCard; clicksCard; markerCard; cronCard }
+                        VStack(spacing: 18) { cloudCard; cloudflareCard; cronCard; scorecardCard; markerCard; appStoreCard; clicksCard }
                     }
                     footer
                 }
