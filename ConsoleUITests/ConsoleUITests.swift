@@ -289,7 +289,9 @@ final class ConsoleUITests: XCTestCase {
         app.buttons["launch-Wire"].tap()
         XCTAssertTrue(text(app, "Opened: https://willyros01.github.io/balita/").waitForExistence(timeout: 5), "Wire should open its web app")
 
-        app.buttons["launcher-hide"].tap()
+        let hide = app.descendants(matching: .any)["launcher-hide"]
+        XCTAssertTrue(hide.waitForExistence(timeout: 5), "The launcher should have its hide mark")
+        hide.tap()
         XCTAssertTrue(app.descendants(matching: .any)["launcher"].waitForNonExistence(timeout: 5), "Hide should remove the launcher")
         let show = app.buttons["launcher-show"]
         reach(app, show)

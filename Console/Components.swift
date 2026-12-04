@@ -344,6 +344,8 @@ struct LauncherRow: View {
             }
             .padding(14)
             .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color(uiColor: .secondarySystemGroupedBackground)))
+            // Keep each icon and the x findable on their own (the row's name must not cover them)
+            .accessibilityElement(children: .contain)
             .accessibilityIdentifier("launcher")
         }
     }
