@@ -52,7 +52,10 @@ final class ConsoleUITests: XCTestCase {
     }
 
     /// A plain-words progress line in the run's log while the test runs (Willy, 5 Dec 2026).
-    private func step(_ what: String) { print("STEP: " + what) }
+    private func step(_ what: String) {
+        // Written straight away (not held back), so it shows even if the next action fails
+        FileHandle.standardError.write(Data(("STEP: " + what + "\n").utf8))
+    }
 
     private func text(_ app: XCUIApplication, _ s: String) -> XCUIElement {
         app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", s)).firstMatch
