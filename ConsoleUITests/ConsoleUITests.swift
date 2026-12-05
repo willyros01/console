@@ -38,6 +38,9 @@ final class ConsoleUITests: XCTestCase {
     /// Tap a field until the keyboard is really up, then type (a single tap
     /// sometimes leaves the field without focus in the simulator).
     private func type(_ app: XCUIApplication, _ field: XCUIElement, _ text: String) {
+        #if targetEnvironment(macCatalyst)
+        field.tap(); field.typeText(text); return   // the Mac has a real keyboard
+        #endif
         var focused = false
         for _ in 0..<5 {
             field.tap()
@@ -277,18 +280,31 @@ final class ConsoleUITests: XCTestCase {
         XCTAssertTrue(note.exists, "The App Store card should show the helper's note")
     }
 
-    func test10_AppLauncherOpensEachAppAndCanBeHiddenAndShownAgain() {
+    func test10_AppLauncherOpensAppsByIDWithTheAddressAsBackupAndCanBeHidden() {
         let app = launch()
         signIn(app, password: "right-password")
         let row = app.descendants(matching: .any)["launcher"]
         XCTAssertTrue(row.waitForExistence(timeout: 20), "The app launcher should be at the top")
+
+        // An installed app opens by its app ID, for real (Settings here; TextEdit on the Mac)
+        app.buttons["launch-Test app"].tap()
+        let other = XCUIApplication(bundleIdentifier: testAppID)
+        XCTAssertTrue(other.wait(for: .runningForeground, timeout: 15), "An installed app should open by its app ID")
+        other.terminate()
+        app.activate()
+        XCTAssertTrue(row.waitForExistence(timeout: 10), "Back in the Console")
+
+        // Not installed, with an address: the address is the backup
         app.buttons["launch-Scorecard"].tap()
-        XCTAssertTrue(text(app, "Opened: https://www.cuberoot-systems.com/scorecard/join/").waitForExistence(timeout: 5), "Scorecard should open its own address")
+        XCTAssertTrue(text(app, "Opened: https://www.cuberoot-systems.com/scorecard/join/").waitForExistence(timeout: 5), "Scorecard should fall back to its address")
+        // Not installed, no address: said plainly
         app.buttons["launch-Marker"].tap()
-        XCTAssertTrue(text(app, "Opened: app io.github.willyros01.marker").waitForExistence(timeout: 5), "Marker should be opened by its app ID")
+        XCTAssertTrue(text(app, "Marker could not be opened from here on this device.").waitForExistence(timeout: 5), "A missing app with no address should be said plainly")
+        // A web app opens its address
         app.buttons["launch-Wire"].tap()
         XCTAssertTrue(text(app, "Opened: https://willyros01.github.io/balita/").waitForExistence(timeout: 5), "Wire should open its web app")
 
+        #if !targetEnvironment(macCatalyst)
         let hide = app.descendants(matching: .any)["launcher-hide"]
         XCTAssertTrue(hide.waitForExistence(timeout: 5), "The launcher should have its hide mark")
         hide.tap()
@@ -298,5 +314,14 @@ final class ConsoleUITests: XCTestCase {
         show.tap()
         top(app)
         XCTAssertTrue(app.descendants(matching: .any)["launcher"].waitForExistence(timeout: 5), "Show app launcher should bring it back")
+        #endif
+    }
+
+    private var testAppID: String {
+        #if targetEnvironment(macCatalyst)
+        return "com.apple.TextEdit"
+        #else
+        return "com.apple.Preferences"
+        #endif
     }
 }

@@ -40,16 +40,25 @@ enum Keychain {
     private static let service = "io.github.willyros01.console"
 
     private static func query(_ key: String) -> [String: Any] {
-        [kSecClass as String: kSecClassGenericPassword,
-         kSecAttrService as String: service,
-         kSecAttrAccount as String: key]
+        {
+            var q: [String: Any] = [kSecClass as String: kSecClassGenericPassword,
+                                    kSecAttrService as String: service,
+                                    kSecAttrAccount as String: key]
+            #if targetEnvironment(macCatalyst)
+            // Mac edition (1.1.9): the Mac's own keychain, which needs no extra signing permission.
+            q[kSecUseDataProtectionKeychain as String] = false
+            #endif
+            return q
+        }()
     }
 
     static func save(_ value: String, for key: String) -> Bool {
         SecItemDelete(query(key) as CFDictionary)
         var add = query(key)
         add[kSecValueData as String] = Data(value.utf8)
+        #if !targetEnvironment(macCatalyst)
         add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        #endif
         guard SecItemAdd(add as CFDictionary, nil) == errSecSuccess else { return false }
         return read(key) == value
     }

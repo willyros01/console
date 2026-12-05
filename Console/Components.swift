@@ -355,15 +355,14 @@ struct LauncherRow: View {
         }
     }
 
+    /// 1.1.9 (Willy, 5 Dec 2026): an app with an app ID is opened by that ID; if that
+    /// fails and it has an address, the address is the backup. Web apps open by address.
+    /// What each icon does is set in the helper's list, never in this code.
     private func open(_ a: Launcher.App) {
-        couldNotOpen = nil
-        if let id = a.app, !id.isEmpty {
-            if Self.underTest { opened = "app " + id; return }   // the tests check the choice, not other apps
-            if !AppOpener.open(bundleID: id) { couldNotOpen = a.name }
-            return
-        }
-        guard let url = URL(string: a.open) else { couldNotOpen = a.name; return }
-        if Self.underTest { opened = a.open; return }
+        couldNotOpen = nil; opened = nil
+        if let id = a.app, !id.isEmpty, AppOpener.open(bundleID: id) { return }
+        guard !a.open.isEmpty, let url = URL(string: a.open) else { couldNotOpen = a.name; return }
+        if Self.underTest { opened = a.open; return }      // the tests check the address chosen
         openURL(url) { ok in if !ok { couldNotOpen = a.name } }
     }
 }
@@ -374,6 +373,27 @@ struct LauncherRow: View {
 /// through the App Store. If iOS refuses, the row says so plainly.
 enum AppOpener {
     static func open(bundleID: String) -> Bool {
+        #if targetEnvironment(macCatalyst)
+        return openOnMac(bundleID)
+        #else
+        return openOnIPhoneOrIPad(bundleID)
+        #endif
+    }
+
+    /// The Mac's own, documented way (NSWorkspace): find the installed app by its ID, open it.
+    private static func openOnMac(_ bundleID: String) -> Bool {
+        guard let cls = NSClassFromString("NSWorkspace") as? NSObject.Type else { return false }
+        let shared = NSSelectorFromString("sharedWorkspace")
+        guard cls.responds(to: shared), let ws = cls.perform(shared)?.takeUnretainedValue() as? NSObject else { return false }
+        let find = NSSelectorFromString("URLForApplicationWithBundleIdentifier:")
+        guard ws.responds(to: find), let appURL = ws.perform(find, with: bundleID)?.takeUnretainedValue() as? NSURL else { return false }
+        let openSel = NSSelectorFromString("openURL:")
+        guard ws.responds(to: openSel) else { return false }
+        typealias Fn = @convention(c) (AnyObject, Selector, NSURL) -> Bool
+        return unsafeBitCast(ws.method(for: openSel), to: Fn.self)(ws, openSel, appURL)
+    }
+
+    private static func openOnIPhoneOrIPad(_ bundleID: String) -> Bool {
         guard let cls = NSClassFromString("LSApplicationWorkspace") as? NSObject.Type else { return false }
         let get = NSSelectorFromString("defaultWorkspace")
         guard cls.responds(to: get), let ws = cls.perform(get)?.takeUnretainedValue() as? NSObject else { return false }

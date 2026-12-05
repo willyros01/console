@@ -124,12 +124,24 @@ final class MockServer: URLProtocol {
         """
     }
 
-    static let launcher = """
+    /// The launcher's test list (1.1.9). "Test app" is an app every test machine has
+    /// (Settings on the iPhone/iPad simulators, TextEdit on the Mac), so opening by
+    /// app ID is really tried; the others are not installed, so the backup address is
+    /// used, or the plain message when there is none.
+    static let testAppID: String = {
+        #if targetEnvironment(macCatalyst)
+        return "com.apple.TextEdit"
+        #else
+        return "com.apple.Preferences"
+        #endif
+    }()
+    static var launcher: String { """
     {"show":true,"apps":[
-     {"name":"Scorecard","icon":"https://www.cuberoot-systems.com/console/launcher/scorecard.png","open":"https://www.cuberoot-systems.com/scorecard/join/"},
+     {"name":"Test app","icon":"https://www.cuberoot-systems.com/console/launcher/ate.png","app":"\(testAppID)","open":""},
+     {"name":"Scorecard","icon":"https://www.cuberoot-systems.com/console/launcher/scorecard.png","app":"io.github.willyros01.scorecard","open":"https://www.cuberoot-systems.com/scorecard/join/"},
      {"name":"Marker","icon":"https://www.cuberoot-systems.com/console/launcher/marker.png","app":"io.github.willyros01.marker","open":""},
      {"name":"Wire","icon":"https://www.cuberoot-systems.com/console/launcher/wire.png","open":"https://willyros01.github.io/balita/"}]}
-    """
+    """ }
 
     static let cloudflare = """
     {"day":"2026-12-04","resetsAt":"2026-12-05T00:00:00.000Z","today":{"requests":2240,"errors":1,"neurons":1761,"scans":3},
