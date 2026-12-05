@@ -126,8 +126,8 @@ final class MockServer: URLProtocol {
 
     static let launcher = """
     {"show":true,"apps":[
-     {"name":"Scorecard","icon":"https://www.cuberoot-systems.com/console/launcher/scorecard.png","open":"https://www.cuberoot-systems.com/scorecard/open/"},
-     {"name":"Marker","icon":"https://www.cuberoot-systems.com/console/launcher/marker.png","open":"shortcuts://run-shortcut?name=Open%20Marker"},
+     {"name":"Scorecard","icon":"https://www.cuberoot-systems.com/console/launcher/scorecard.png","open":"https://www.cuberoot-systems.com/scorecard/join/"},
+     {"name":"Marker","icon":"https://www.cuberoot-systems.com/console/launcher/marker.png","app":"io.github.willyros01.marker","open":""},
      {"name":"Wire","icon":"https://www.cuberoot-systems.com/console/launcher/wire.png","open":"https://willyros01.github.io/balita/"}]}
     """
 

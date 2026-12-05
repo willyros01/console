@@ -283,9 +283,9 @@ final class ConsoleUITests: XCTestCase {
         let row = app.descendants(matching: .any)["launcher"]
         XCTAssertTrue(row.waitForExistence(timeout: 20), "The app launcher should be at the top")
         app.buttons["launch-Scorecard"].tap()
-        XCTAssertTrue(text(app, "Opened: https://www.cuberoot-systems.com/scorecard/open/").waitForExistence(timeout: 5), "Scorecard should open its own address")
+        XCTAssertTrue(text(app, "Opened: https://www.cuberoot-systems.com/scorecard/join/").waitForExistence(timeout: 5), "Scorecard should open its own address")
         app.buttons["launch-Marker"].tap()
-        XCTAssertTrue(text(app, "Opened: shortcuts://run-shortcut?name=Open%20Marker").waitForExistence(timeout: 5), "Marker should open through the Open Marker shortcut")
+        XCTAssertTrue(text(app, "Opened: app io.github.willyros01.marker").waitForExistence(timeout: 5), "Marker should be opened by its app ID")
         app.buttons["launch-Wire"].tap()
         XCTAssertTrue(text(app, "Opened: https://willyros01.github.io/balita/").waitForExistence(timeout: 5), "Wire should open its web app")
 

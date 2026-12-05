@@ -241,5 +241,9 @@ struct CronJobs: Decodable {
 struct Launcher: Decodable {
     let show: Bool
     let apps: [App]
-    struct App: Decodable, Identifiable { let name: String; let icon: String; let open: String; var id: String { name } }
+    struct App: Decodable, Identifiable {
+        let name: String; let icon: String; let open: String
+        let app: String?            // 1.1.8: open an installed app by its app ID (The Marker, ATE)
+        var id: String { name }
+    }
 }

@@ -307,6 +307,7 @@ struct LauncherRow: View {
     @Environment(\.openURL) private var openURL
     @AppStorage(LauncherRow.hiddenKey) private var hidden = false
     @State private var opened: String?          // simulator tests only: which address a tap chose
+    @State private var couldNotOpen: String?
 
     private static let underTest = ProcessInfo.processInfo.arguments.contains("-uitest-mock")
 
@@ -341,6 +342,10 @@ struct LauncherRow: View {
                     .accessibilityIdentifier("launcher-hide")
                 }
                 if let o = opened { Text("Opened: \(o)").font(.footnote).foregroundStyle(.secondary).accessibilityIdentifier("launcher-opened") }
+                if let n = couldNotOpen {
+                    Text("\(n) could not be opened from here on this device.").font(.subheadline).foregroundStyle(Palette.warn)
+                        .accessibilityIdentifier("launcher-failed")
+                }
             }
             .padding(14)
             .background(RoundedRectangle(cornerRadius: 20, style: .continuous).fill(Color(uiColor: .secondarySystemGroupedBackground)))
@@ -351,8 +356,31 @@ struct LauncherRow: View {
     }
 
     private func open(_ a: Launcher.App) {
-        guard let url = URL(string: a.open) else { return }
-        if Self.underTest { opened = a.open; return }   // the tests check the address, not other apps
-        openURL(url)
+        couldNotOpen = nil
+        if let id = a.app, !id.isEmpty {
+            if Self.underTest { opened = "app " + id; return }   // the tests check the choice, not other apps
+            if !AppOpener.open(bundleID: id) { couldNotOpen = a.name }
+            return
+        }
+        guard let url = URL(string: a.open) else { couldNotOpen = a.name; return }
+        if Self.underTest { opened = a.open; return }
+        openURL(url) { ok in if !ok { couldNotOpen = a.name } }
+    }
+}
+
+/// Opens an installed app by its app ID (1.1.8, Willy 5 Dec 2026), for apps that have no
+/// web address of their own (The Marker, ATE). It uses iOS's own app-opening function,
+/// which Apple does not document for apps; fine for this Ad Hoc console, which never goes
+/// through the App Store. If iOS refuses, the row says so plainly.
+enum AppOpener {
+    static func open(bundleID: String) -> Bool {
+        guard let cls = NSClassFromString("LSApplicationWorkspace") as? NSObject.Type else { return false }
+        let get = NSSelectorFromString("defaultWorkspace")
+        guard cls.responds(to: get), let ws = cls.perform(get)?.takeUnretainedValue() as? NSObject else { return false }
+        let sel = NSSelectorFromString("openApplicationWithBundleID:")
+        guard ws.responds(to: sel) else { return false }
+        typealias Fn = @convention(c) (AnyObject, Selector, NSString) -> Bool
+        let fn = unsafeBitCast(ws.method(for: sel), to: Fn.self)
+        return fn(ws, sel, bundleID as NSString)
     }
 }
