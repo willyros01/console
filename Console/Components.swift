@@ -390,7 +390,36 @@ enum AppOpener {
         let openSel = NSSelectorFromString("openURL:")
         guard ws.responds(to: openSel) else { return false }
         typealias Fn = @convention(c) (AnyObject, Selector, NSURL) -> Bool
-        return unsafeBitCast(ws.method(for: openSel), to: Fn.self)(ws, openSel, appURL)
+        guard unsafeBitCast(ws.method(for: openSel), to: Fn.self)(ws, openSel, appURL) else { return false }
+        bringToFront(bundleID, triesLeft: 15)
+        return true
+    }
+
+    /// Newer macOS may start the app behind the Console. Hand the front over to it and bring it
+    /// forward (NSRunningApplication), checking every 0.2 s for up to 3 s while it starts.
+    private static func bringToFront(_ bundleID: String, triesLeft: Int) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+            guard let runCls = NSClassFromString("NSRunningApplication") as? NSObject.Type else { return }
+            let list = NSSelectorFromString("runningApplicationsWithBundleIdentifier:")
+            let apps = (runCls.responds(to: list) ? runCls.perform(list, with: bundleID)?.takeUnretainedValue() as? [NSObject] : nil) ?? []
+            guard let target = apps.first else {
+                if triesLeft > 0 { bringToFront(bundleID, triesLeft: triesLeft - 1) }
+                return
+            }
+            if let appCls = NSClassFromString("NSApplication") as? NSObject.Type {
+                let sharedSel = NSSelectorFromString("sharedApplication")
+                let yield = NSSelectorFromString("yieldActivationToApplication:")
+                if appCls.responds(to: sharedSel), let nsApp = appCls.perform(sharedSel)?.takeUnretainedValue() as? NSObject,
+                   nsApp.responds(to: yield) {
+                    _ = nsApp.perform(yield, with: target)
+                }
+            }
+            let activate = NSSelectorFromString("activateWithOptions:")
+            if target.responds(to: activate) {
+                typealias Act = @convention(c) (AnyObject, Selector, UInt) -> Bool
+                _ = unsafeBitCast(target.method(for: activate), to: Act.self)(target, activate, 1) // all windows
+            }
+        }
     }
 
     private static func openOnIPhoneOrIPad(_ bundleID: String) -> Bool {
