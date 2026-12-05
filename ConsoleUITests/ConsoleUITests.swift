@@ -303,9 +303,18 @@ final class ConsoleUITests: XCTestCase {
         step("Opening an installed app by its app ID (" + testAppID + ")")
         app.buttons["launch-Test app"].tap()
         let other = XCUIApplication(bundleIdentifier: testAppID)
-        XCTAssertTrue(other.wait(for: .runningForeground, timeout: 15), "An installed app should open by its app ID")
+        // It opened if that app is now in front, or the Console has gone behind it
+        // (on the Mac the test may not see TextEdit itself, but it sees the Console step back).
+        let opened = other.wait(for: .runningForeground, timeout: 15) || app.wait(for: .runningBackground, timeout: 5)
+        if !opened {
+            let refused = text(app, "could not be opened").exists
+            XCTFail(refused
+                ? "The Console could not open \(testAppID) by its app ID: this device refused it"
+                : "Nothing visible opened: \(testAppID) is in state \(other.state.rawValue), the Console in state \(app.state.rawValue)")
+            return
+        }
         step("It opened; closing it and going back to the Console")
-        other.terminate()
+        if other.state != .notRunning { other.terminate() }
         app.activate()
         XCTAssertTrue(row.waitForExistence(timeout: 10), "Back in the Console")
 
