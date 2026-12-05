@@ -28,6 +28,7 @@ final class ConsoleUITests: XCTestCase {
     }
 
     private func signIn(_ app: XCUIApplication, password: String) {
+        step("Signing in as the owner")
         let email = app.textFields["email"]
         XCTAssertTrue(email.waitForExistence(timeout: 15), "The sign-in screen should show first")
         type(app, email, "owner@example.com")
@@ -49,6 +50,9 @@ final class ConsoleUITests: XCTestCase {
         XCTAssertTrue(focused, "The keyboard should come up when a field is tapped")
         field.typeText(text)
     }
+
+    /// A plain-words progress line in the run's log while the test runs (Willy, 5 Dec 2026).
+    private func step(_ what: String) { print("STEP: " + what) }
 
     private func text(_ app: XCUIApplication, _ s: String) -> XCUIElement {
         app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", s)).firstMatch
@@ -291,25 +295,32 @@ final class ConsoleUITests: XCTestCase {
             return
         }
 
+        step("The app launcher is at the top")
         // An installed app opens by its app ID, for real (Settings here; TextEdit on the Mac)
+        step("Opening an installed app by its app ID (" + testAppID + ")")
         app.buttons["launch-Test app"].tap()
         let other = XCUIApplication(bundleIdentifier: testAppID)
         XCTAssertTrue(other.wait(for: .runningForeground, timeout: 15), "An installed app should open by its app ID")
+        step("It opened; closing it and going back to the Console")
         other.terminate()
         app.activate()
         XCTAssertTrue(row.waitForExistence(timeout: 10), "Back in the Console")
 
         // Not installed, with an address: the address is the backup
+        step("An app that is not installed falls back to its address")
         app.buttons["launch-Scorecard"].tap()
         XCTAssertTrue(text(app, "Opened: https://www.cuberoot-systems.com/scorecard/join/").waitForExistence(timeout: 5), "Scorecard should fall back to its address")
         // Not installed, no address: said plainly
+        step("An app that is not installed and has no address is said plainly")
         app.buttons["launch-Marker"].tap()
         XCTAssertTrue(text(app, "Marker could not be opened from here on this device.").waitForExistence(timeout: 5), "A missing app with no address should be said plainly")
         // A web app opens its address
+        step("A web app opens its address")
         app.buttons["launch-Wire"].tap()
         XCTAssertTrue(text(app, "Opened: https://willyros01.github.io/balita/").waitForExistence(timeout: 5), "Wire should open its web app")
 
         #if !targetEnvironment(macCatalyst)
+        step("Hiding the launcher and showing it again")
         let hide = app.descendants(matching: .any)["launcher-hide"]
         XCTAssertTrue(hide.waitForExistence(timeout: 5), "The launcher should have its hide mark")
         hide.tap()
