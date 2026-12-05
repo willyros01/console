@@ -284,7 +284,12 @@ final class ConsoleUITests: XCTestCase {
         let app = launch()
         signIn(app, password: "right-password")
         let row = app.descendants(matching: .any)["launcher"]
-        XCTAssertTrue(row.waitForExistence(timeout: 20), "The app launcher should be at the top")
+        if !row.waitForExistence(timeout: 20) {
+            // Say what is on the screen instead, so a failure can be understood from the log
+            let shown = app.staticTexts.allElementsBoundByIndex.prefix(40).map { $0.label }.filter { !$0.isEmpty }
+            XCTFail("The app launcher should be at the top. On screen instead: " + shown.joined(separator: " | "))
+            return
+        }
 
         // An installed app opens by its app ID, for real (Settings here; TextEdit on the Mac)
         app.buttons["launch-Test app"].tap()
