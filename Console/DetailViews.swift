@@ -321,6 +321,15 @@ struct CloudflareView: View {
                 } header: { Text("Day by day").font(.headline) } footer: {
                     Text("Cloudflare's days end at 7 pm Toronto time (8 pm in summer).").font(.footnote)
                 }
+                if let relay = c.relay {
+                    Section {
+                        RelaySummary(relay: relay)
+                        if let days = relay.days, !days.isEmpty { RelayDays(days: days) }
+                        else if relay.problem == nil { Text("No calls have used the relay in the last 31 days.").font(.title3).foregroundStyle(.secondary) }
+                    } header: { Text("FIDUNIO call relay").font(.headline) } footer: {
+                        Text("Cloudflare's own figures, sent and received. Free up to 1,000 GB a month. FIDUNIO stops using the relay before 900 GB in any 31 days, counted the worst way, so it stays free.").font(.footnote)
+                    }
+                }
             } else if let problem = store.cloudflareProblem {
                 Problem(text: problem)
             }
@@ -363,6 +372,51 @@ struct CloudflareDays: View {
         }
         .padding(.vertical, 4)
         .accessibilityIdentifier("cloudflare-table")
+    }
+}
+
+/// FIDUNIO's call relay (1.1.10): the last 31 days against the 900 GB stop and 1,000 GB free.
+struct RelaySummary: View {
+    let relay: CloudflareStats.Relay
+
+    var body: some View {
+        if let problem = relay.problem {
+            Text(problem).font(.subheadline).foregroundStyle(.secondary).accessibilityIdentifier("relay-problem")
+        } else {
+            let used = relay.bytes31 ?? 0, stop = relay.stopBytes ?? 900e9, free = relay.freeBytes ?? 1e12
+            Text("Call relay, last 31 days: \(Show.gb(used))").font(.subheadline.weight(.semibold)).accessibilityIdentifier("relay-31")
+            UsageBar(used: used, limit: stop, tint: Palette.cloud)
+            Text("Stops at \(Show.gb(stop)) · \(Show.gb(free)) free a month").font(.subheadline).foregroundStyle(.secondary)
+            Text("This month: \(Show.gb(relay.bytesMonth ?? 0)) · today: \(Show.gb(relay.bytesToday ?? 0))").font(.subheadline).foregroundStyle(.secondary)
+        }
+    }
+}
+
+/// Day | Sent | Received | Total, newest first.
+struct RelayDays: View {
+    let days: [CloudflareStats.RelayDay]
+
+    private func cell(_ t: String, bold: Bool = false, dim: Bool = false) -> some View {
+        Text(t).font(bold ? .subheadline.monospacedDigit().weight(.bold) : .subheadline.monospacedDigit())
+            .foregroundStyle(dim ? Color.secondary : Color.primary)
+    }
+
+    var body: some View {
+        Grid(alignment: .trailing, horizontalSpacing: 10, verticalSpacing: 8) {
+            GridRow {
+                cell("Day", bold: true, dim: true).gridColumnAlignment(.leading)
+                cell("Sent", bold: true, dim: true); cell("Received", bold: true, dim: true); cell("Total", bold: true, dim: true)
+            }
+            Divider()
+            ForEach(days) { d in
+                GridRow {
+                    cell(Show.shortDay(Show.parseDay(d.day) ?? .distantPast)).gridColumnAlignment(.leading)
+                    cell(Show.gb(d.sent)); cell(Show.gb(d.received)); cell(Show.gb(d.bytes))
+                }
+            }
+        }
+        .padding(.vertical, 4)
+        .accessibilityIdentifier("relay-table")
     }
 }
 

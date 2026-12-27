@@ -219,6 +219,7 @@ struct OverviewView: View {
                 if let r = Show.date(c.resetsAt) {
                     Text("Resets at \(Show.clock(r))").font(.subheadline).foregroundStyle(.secondary)
                 }
+                if let relay = c.relay { RelaySummary(relay: relay) }
             } else { Waiting() }
         }
         if store.cloudflare != nil { NavigationLink { CloudflareView() } label: { card }.buttonStyle(.plain).accessibilityIdentifier("open-cloudflare") }

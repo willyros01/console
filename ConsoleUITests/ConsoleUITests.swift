@@ -263,6 +263,25 @@ final class ConsoleUITests: XCTestCase {
         XCTAssertTrue(text(app, "6,460").exists, "The month's AI total should be 6,460 neurons")
     }
 
+    func test10_CloudflareCardShowsTheFidunioCallRelayAgainstTheStop() {
+        let app = launch()
+        signIn(app, password: "right-password")
+        let cf = app.buttons["open-cloudflare"]
+        XCTAssertTrue(cf.waitForExistence(timeout: 20), "The Cloudflare card should show")
+        XCTAssertTrue(text(app, "Call relay, last 31 days: 6.50 GB").exists, "The card should show the relay's use over 31 days")
+        XCTAssertTrue(text(app, "Stops at 900 GB · 1,000 GB free a month").exists, "The card should show the stop and the free amount")
+        XCTAssertTrue(text(app, "This month: 0.50 GB · today: 0.50 GB").exists, "The card should show this month and today")
+        open(app, cf, "Cloudflare")
+
+        let title = text(app, "FIDUNIO call relay")
+        reach(app, title)
+        XCTAssertTrue(title.exists, "The Cloudflare page should have a call relay section")
+        let day = text(app, "Nov 20")
+        reach(app, day)
+        XCTAssertTrue(day.exists, "Each day with relay use should be listed")
+        XCTAssertTrue(text(app, "6.00 GB").exists, "Nov 20's total should be 6.00 GB")
+    }
+
     func test9_ScheduledJobsCardNamesAFailingJobAndHelperNotesShow() {
         let app = launch()
         signIn(app, password: "right-password")

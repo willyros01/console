@@ -149,7 +149,10 @@ final class MockServer: URLProtocol {
      "helpers":[{"name":"The Marker","requests":1940,"errors":1,"cpuMs":4.7},{"name":"Wire","requests":300,"errors":0,"cpuMs":1.1}],
      "days":[{"day":"2026-12-04","requests":2240,"errors":1,"neurons":1761,"scans":3},{"day":"2026-12-03","requests":2200,"errors":0,"neurons":0,"scans":0},
              {"day":"2026-12-01","requests":0,"errors":0,"neurons":4699,"scans":8}],
-     "month":{"requests":4440,"errors":1,"neurons":6460,"scans":11}}
+     "month":{"requests":4440,"errors":1,"neurons":6460,"scans":11},
+     "relay":{"from":"2026-11-04","today":"2026-12-04","days":[{"day":"2026-12-04","sent":400000000,"received":100000000,"bytes":500000000},
+              {"day":"2026-11-20","sent":5000000000,"received":1000000000,"bytes":6000000000}],
+              "bytes31":6500000000,"bytesMonth":500000000,"bytesToday":500000000,"freeBytes":1000000000000,"stopBytes":900000000000}}
     """
 
     static let cloudBusy = """

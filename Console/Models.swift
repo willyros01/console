@@ -113,6 +113,14 @@ enum Show {
 
     static func hours(_ h: Double) -> String { String(format: "%.2f h", h) }
 
+    /// Bytes as GB: "0.42 GB", "12.5 GB", "900 GB".
+    static func gb(_ bytes: Double) -> String {
+        let g = bytes / 1e9
+        if g >= 100 { return number(Int(g.rounded())) + " GB" }
+        if g >= 10 { return String(format: "%.1f GB", g) }
+        return String(format: "%.2f GB", g)
+    }
+
     static func number(_ n: Int) -> String {
         let f = NumberFormatter()
         f.numberStyle = .decimal
@@ -211,6 +219,18 @@ struct CloudflareStats: Decodable {
     let helpers: [Helper]
     let days: [Day]
     let month: Counts
+    /// FIDUNIO's call relay (1.1.10): Cloudflare's own figures. Missing from older helpers.
+    let relay: Relay?
+    struct Relay: Decodable {
+        let problem: String?
+        let days: [RelayDay]?
+        let bytes31: Double?
+        let bytesMonth: Double?
+        let bytesToday: Double?
+        let freeBytes: Double?
+        let stopBytes: Double?
+    }
+    struct RelayDay: Decodable, Identifiable { let day: String; let sent: Double; let received: Double; let bytes: Double; var id: String { day } }
     struct Counts: Decodable { let requests: Int; let errors: Int; let neurons: Int; let scans: Int }
     struct Limits: Decodable { let requests: Int; let neurons: Int }
     struct Helper: Decodable, Identifiable { let name: String; let requests: Int; let errors: Int; let cpuMs: Double; var id: String { name } }
