@@ -357,9 +357,11 @@ final class ConsoleUITests: XCTestCase {
                 : "Nothing visible opened: \(testAppID) is in state \(other.state.rawValue), the Console in state \(app.state.rawValue)")
             return
         }
-        step("It opened; closing it and going back to the Console")
-        if other.state != .notRunning { other.terminate() }
+        step("It opened; going back to the Console")
+        // Not closing the other app (27 Dec 2026: the simulator refused to close its own Settings app,
+        // "Failed to terminate com.apple.Preferences"). Bringing the Console back to the front is what a person does.
         app.activate()
+        _ = app.wait(for: .runningForeground, timeout: 15)
         XCTAssertTrue(row.waitForExistence(timeout: 10), "Back in the Console")
 
         // Not installed, with an address: the address is the backup
