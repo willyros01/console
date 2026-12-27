@@ -72,7 +72,10 @@ final class ConsoleUITests: XCTestCase {
     private func reach(_ app: XCUIApplication, _ el: XCUIElement) {
         var tries = 0
         while !(el.exists && el.isHittable) && tries < 8 { app.swipeUp(); tries += 1 }
-        if tries > 0 { sleep(1) }   // let the scrolling stop: a tap on a moving list only stops it
+        // A tall card can be swiped past the top (27 Dec 2026: the Cloudflare card grew): come back down.
+        var back = 0
+        while !(el.exists && el.isHittable) && back < 4 { app.swipeDown(); back += 1 }
+        if tries + back > 0 { sleep(1) }   // let the scrolling stop: a tap on a moving list only stops it
         XCTAssertTrue(el.isHittable, "\(el) should be on screen")
     }
 
@@ -263,7 +266,7 @@ final class ConsoleUITests: XCTestCase {
         XCTAssertTrue(text(app, "6,460").exists, "The month's AI total should be 6,460 neurons")
     }
 
-    func test10_CloudflareCardShowsTheFidunioCallRelayAgainstTheStop() {
+    func test11_CloudflareCardShowsTheFidunioCallRelayAgainstTheStop() {
         let app = launch()
         signIn(app, password: "right-password")
         let cf = app.buttons["open-cloudflare"]
