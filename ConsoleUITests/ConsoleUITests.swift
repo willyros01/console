@@ -68,17 +68,25 @@ final class ConsoleUITests: XCTestCase {
         XCTAssertTrue(app.buttons["signin"].exists, "It should stay on the sign-in screen")
     }
 
-    /// Scrolls the first screen until the TOP of the element is on screen, in short slow drags that do not
-    /// fling the list (27 Dec 2026: the Cloudflare card grew taller than the iPhone's free space, so a
-    /// full swipe could stop with the card half off the top or bottom, and "isHittable" said no).
-    private func onScreen(_ app: XCUIApplication, _ el: XCUIElement) -> Bool {
+    /// Scrolls the first screen until the element can be tapped (iPhone: one card under the other).
+    /// (Unchanged since 4 Dec 2026: used for rows, buttons and texts, which are all short.)
+    private func reach(_ app: XCUIApplication, _ el: XCUIElement) {
+        var tries = 0
+        while !(el.exists && el.isHittable) && tries < 8 { app.swipeUp(); tries += 1 }
+        if tries > 0 { sleep(1) }   // let the scrolling stop: a tap on a moving list only stops it
+        XCTAssertTrue(el.isHittable, "\(el) should be on screen")
+    }
+
+    /// For a CARD, which can be taller than the iPhone's free space (27 Dec 2026: the Cloudflare card grew):
+    /// scroll in short slow drags that do not fling the list, until the card's TOP is on screen.
+    private func topOnScreen(_ app: XCUIApplication, _ el: XCUIElement) -> Bool {
         guard el.exists else { return false }
         let win = app.windows.firstMatch.frame, f = el.frame
         return f.minY >= win.minY + 100 && f.minY + 60 <= win.maxY - 40
     }
-    private func reach(_ app: XCUIApplication, _ el: XCUIElement) {
+    private func reachTop(_ app: XCUIApplication, _ el: XCUIElement) {
         var tries = 0
-        while !onScreen(app, el) && tries < 16 {
+        while !topOnScreen(app, el) && tries < 16 {
             if el.exists {
                 let up = el.frame.minY > app.windows.firstMatch.frame.midY   // below the middle: bring it up
                 let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: up ? 0.7 : 0.3))
@@ -87,15 +95,15 @@ final class ConsoleUITests: XCTestCase {
             } else { app.swipeUp() }
             tries += 1
         }
-        if tries > 0 { sleep(1) }   // let the scrolling stop: a tap on a moving list only stops it
-        XCTAssertTrue(onScreen(app, el), "\(el) should be on screen")
+        if tries > 0 { sleep(1) }
+        XCTAssertTrue(topOnScreen(app, el), "\(el) should be on screen")
     }
 
     /// Opens a card's screen the way Willy does: scroll to it, tap near its top (its title), and check the
     /// screen really opened (its title at the top). If the first tap only stopped the scrolling,
     /// tap once more, as a person would (4 Dec 2026).
     private func open(_ app: XCUIApplication, _ el: XCUIElement, _ title: String) {
-        reach(app, el)
+        reachTop(app, el)
         let spot = el.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: 30))
         spot.tap()
         let bar = app.navigationBars[title]
